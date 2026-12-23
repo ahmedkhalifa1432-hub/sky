@@ -46,8 +46,6 @@
   .ico svg { width:16px; height:16px; }
   .nav-btn.active .ico, .nav-btn.group.expanded .ico { background:var(--accent); color:#fff; }
   .nav-btn.child .ico { display:none; }
-
-  /* الرئيسية */
   .hero { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:16px; padding:22px 24px; border-radius:20px; background:linear-gradient(120deg,#0f2a24 0%,#0c1b2e 60%,#0b1220 100%); border:1px solid var(--line); animation: rise .5s ease both; }
   .hero-hi { color:#34d399; font-size:13px; font-weight:700; }
   .hero-t { margin:4px 0 6px; font-size:24px; }
@@ -62,7 +60,7 @@
   .dico svg { width:16px; height:16px; }
   .dcard.bad .dico { background:rgba(248,113,113,.14); color:#f87171; }
   .dcard.hi { background:linear-gradient(135deg,#0ea57f,#0a7d62); border-color:transparent; color:#fff; }
-  .dcard.hi .dico, .dcard.hi .dcard-h, .dcard.hi small { color:#d1fae5; background:rgba(255,255,255,.15); }
+  .dcard.hi .dico, .dcard.hi .dcard-h, .dcard.hi small { color:#d1fae5; }
   .dcard.hi .dico { background:rgba(255,255,255,.18); }
   .dval { font-size:22px; }
   .bar { height:8px; border-radius:8px; background:rgba(255,255,255,.25); overflow:hidden; margin-top:6px; }
@@ -87,15 +85,9 @@
   .empty-small { text-align:center; color:var(--muted); padding:40px 0; }
   @keyframes rise { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:none; } }
   @keyframes draw { to { stroke-dashoffset:0; } }
-
-  /* القائمة الجانبية بالأيقونات والحركة */
-  .nav-btn.group .ico { background:rgba(14,165,233,.12); }
-  .nav-btn:hover .ico { transform: scale(1.08); }
   .nav-btn .ico { transition: transform .2s ease, background-color .25s ease, color .25s ease; }
+  .nav-btn:hover .ico { transform: scale(1.08); }
   .nav-btn.active { box-shadow: inset 3px 0 0 var(--accent); }
-  .sub { border-inline-start:1px solid var(--line); }
-  .nav-btn.child { color:var(--muted); }
-  .nav-btn.child:hover { transform: translateX(-2px); }
   .logout { margin-top:auto; }
 
   /* عناصر الشاشات */
@@ -656,7 +648,6 @@
     });
   }
 
-  // أيقونات بسيطة للكروت
   const ICONS_DASH = {
     cal: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/></svg>',
     ok: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></svg>',
@@ -667,6 +658,1096 @@
     users: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6"/></svg>',
     stack: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg>',
   };
+
+  // ===== المنتجات والتصنيفات =====
+  async function loadProducts() {
+    const ps = await getDocs(collection(db, 'products'));
+    return ps.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => a.name.localeCompare(b.name, 'ar'));
+  }
+  async function renderProducts() {
+    viewEl.innerHTML = '<p class="muted">جاري التحميل...</p>';
+    const rows = await loadProducts();
+    viewEl.innerHTML = `
+      <div class="toolbar">
+        <input id="pr-search" placeholder="ابحث باسم الصنف" style="flex:1;max-width:320px">
+        <button class="btn-primary" id="pr-new" type="button">صنف جديد</button>
+      </div>
+      <div id="pr-form-box"></div>
+      <div class="table-wrap"><table>
+        <thead><tr><th>الصنف</th><th>التصنيف</th><th>الوحدة</th><th>التكلفة</th><th>البيع</th><th>الهامش</th><th>سيريال</th></tr></thead>
+        <tbody id="pr-body"></tbody></table></div>`;
+    const draw = (q = '') => {
+      const term = q.trim();
+      const list = rows.filter(r => !term || r.name.includes(term));
+      document.getElementById('pr-body').innerHTML = list.length ? list.map(r => `<tr>
+          <td>${r.name}</td><td>${r.category || '—'}</td><td>${r.unit}</td>
+          <td>${fmt(r.costPrice)}</td><td>${fmt(r.sellPrice)}</td><td>${fmt(marginOf(r))}</td>
+          <td>${r.trackSerial ? 'نعم' : 'لا'}</td></tr>`).join('')
+        : '<tr><td colspan="7" class="muted">مفيش أصناف</td></tr>';
+    };
+    draw();
+    document.getElementById('pr-search').oninput = (e) => draw(e.target.value);
+    document.getElementById('pr-new').onclick = () => renderProductForm(renderProducts);
+  }
+
+  function renderProductForm(onDone) {
+    const box = document.getElementById('pr-form-box');
+    box.innerHTML = `
+      <form class="card-form" novalidate style="margin-bottom:16px">
+        <div class="grid">
+          <label>اسم الصنف<input id="p-name"><small class="ferr" id="pe-name"></small></label>
+          <label>التصنيف<input id="p-category" placeholder="مثال: إلكترونيات"></label>
+          <label>الوحدة<select id="p-unit">${UNITS.map(u => `<option>${u}</option>`).join('')}</select><small class="ferr" id="pe-unit"></small></label>
+          <label>سعر التكلفة (ج.م)<input id="p-costPrice" type="number" step="0.01" min="0"><small class="ferr" id="pe-costPrice"></small></label>
+          <label>سعر البيع (ج.م)<input id="p-sellPrice" type="number" step="0.01" min="0"><small class="ferr" id="pe-sellPrice"></small></label>
+          <label class="check"><input id="p-trackSerial" type="checkbox"> يتتبع بالرقم التسلسلي (سيريال)</label>
+        </div>
+        <div class="actions">
+          <button class="btn-primary" id="p-save" type="button">حفظ الصنف</button>
+          <button class="btn-small ghost" id="p-cancel" type="button">إلغاء</button>
+          <small id="p-msg" class="muted"></small>
+        </div>
+      </form>`;
+    document.getElementById('p-cancel').onclick = () => { box.innerHTML = ''; };
+    document.getElementById('p-save').onclick = async () => {
+      const v = (k) => document.getElementById('p-' + k).value;
+      const r = validateProduct({ name: v('name'), category: v('category'), unit: v('unit'),
+        costPrice: v('costPrice'), sellPrice: v('sellPrice'), trackSerial: document.getElementById('p-trackSerial').checked });
+      document.querySelectorAll('[id^="pe-"]').forEach(e => e.textContent = '');
+      if (!r.ok) { for (const k in r.errors) document.getElementById('pe-' + k).textContent = r.errors[k]; return; }
+      const msg = document.getElementById('p-msg');
+      msg.textContent = 'جاري الحفظ...';
+      try {
+        await addDoc(collection(db, 'products'), { ...r.product, createdBy: auth.currentUser?.uid || null, createdAt: serverTimestamp() });
+        onDone();
+      } catch (err) { msg.textContent = 'مش قادر أحفظ الصنف دلوقتي'; }
+    };
+  }
+
+  async function renderCategories() {
+    viewEl.innerHTML = '<p class="muted">جاري التحميل...</p>';
+    const rows = await loadProducts();
+    const count = {};
+    rows.forEach(r => { const k = r.category || 'بدون تصنيف'; count[k] = (count[k] || 0) + 1; });
+    const entries = Object.entries(count).sort((a, b) => a[0].localeCompare(b[0], 'ar'));
+    viewEl.innerHTML = `
+      <p class="muted">التصنيفات بتتكون تلقائياً من الأصناف اللي بتضيفها.</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>التصنيف</th><th>عدد الأصناف</th></tr></thead>
+        <tbody>${entries.length ? entries.map(([k, n]) => `<tr><td>${k}</td><td>${n}</td></tr>`).join('')
+          : '<tr><td colspan="2" class="muted">مفيش تصنيفات بعد</td></tr>'}</tbody></table></div>`;
+  }
+
+
+
+  async function guardStock(kind = 'movement') {
+    const snap = await getDoc(doc(db, 'settings', 'main'));
+    assertStockOpen(snap.exists() ? snap.data() : {}, kind);
+  }
+
+  // ===== المخازن والمخزون =====
+  async function loadStock() {
+    const [ws, ps, ms] = await Promise.all([
+      getDocs(collection(db, 'warehouses')),
+      getDocs(collection(db, 'products')),
+      getDocs(collection(db, 'stockMovements')),
+    ]);
+    const se = await getDocs(collection(db, 'serialEvents'));
+    return {
+      serialEvents: se.docs.map(d => ({ id: d.id, ...d.data() })),
+      warehouses: ws.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => a.name.localeCompare(b.name, 'ar')),
+      products: ps.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => a.name.localeCompare(b.name, 'ar')),
+      movements: ms.docs.map(d => ({ id: d.id, ...d.data() })),
+    };
+  }
+  const opts = (list, label) => list.map(x => `<option value="${x.id}">${x.name}</option>`).join('');
+  const who = () => auth.currentUser?.uid || null;
+
+  async function renderWarehouses() {
+    viewEl.innerHTML = '<p class="muted">جاري التحميل...</p>';
+    const { warehouses, products, movements } = await loadStock();
+    const rows = [];
+    for (const p of products) for (const w of warehouses) {
+      const b = balance(movements, p.id, w.id);
+      if (b !== 0) rows.push({ p, w, b });
+    }
+    viewEl.innerHTML = `
+      <div class="toolbar">
+        <input id="wh-name" placeholder="اسم مخزن جديد" style="flex:1;max-width:280px">
+        <button class="btn-primary" id="wh-add" type="button">إضافة مخزن</button>
+        <small id="wh-msg" class="muted"></small>
+      </div>
+      <h3 class="sec">الأرصدة الحالية</h3>
+      <div class="table-wrap"><table>
+        <thead><tr><th>المخزن</th><th>الصنف</th><th>الرصيد</th></tr></thead>
+        <tbody>${rows.length ? rows.map(r => `<tr><td>${r.w.name}</td><td>${r.p.name}</td><td><b>${r.b}</b> ${r.p.unit}</td></tr>`).join('')
+          : '<tr><td colspan="3" class="muted">مفيش أرصدة. ابدأ بالأرصدة الافتتاحية</td></tr>'}</tbody></table></div>
+      <h3 class="sec">المخازن</h3>
+      <p class="muted">${warehouses.length ? warehouses.map(w => w.name).join(' · ') : 'مفيش مخازن بعد'}</p>`;
+    document.getElementById('wh-add').onclick = async () => {
+      const name = document.getElementById('wh-name').value.trim();
+      const msg = document.getElementById('wh-msg');
+      if (name.length < 2) { msg.textContent = 'اكتب اسم المخزن'; return; }
+      try {
+        await addDoc(collection(db, 'warehouses'), { name, active: true, createdBy: who(), createdAt: serverTimestamp() });
+        renderWarehouses();
+      } catch (err) { msg.textContent = 'مش قادر أضيف المخزن دلوقتي'; }
+    };
+  }
+
+  async function renderStockAction(kind) {
+    viewEl.innerHTML = '<p class="muted">جاري التحميل...</p>';
+    const { warehouses, products, movements, serialEvents } = await loadStock();
+    const titles = { opening: 'رصيد افتتاحي', transfer: 'تحويل بين المخازن', count: 'جرد المخزون' };
+    const pOpts = opts(products), wOpts = opts(warehouses);
+    viewEl.innerHTML = `
+      <h2 style="margin:0 0 12px">${titles[kind]}</h2>
+      <form class="card-form" novalidate>
+        <div class="grid">
+          <label>الصنف<select id="s-product">${pOpts}</select></label>
+          <label>${kind === 'transfer' ? 'من مخزن' : 'المخزن'}<select id="s-from">${wOpts}</select></label>
+          ${kind === 'transfer' ? `<label>إلى مخزن<select id="s-to">${wOpts}</select></label>` : ''}
+          <label>${kind === 'count' ? 'الكمية المعدودة فعلياً' : 'الكمية'}<input id="s-qty" type="number" step="1" min="0"></label>
+          <label id="s-cur-lbl" class="muted">الرصيد الحالي: <b id="s-cur">—</b></label>
+          ${kind === 'opening' ? `<label id="s-serial-box" style="display:none">السيريالات (سطر لكل جهاز)<textarea id="s-serials" rows="4"></textarea></label>` : ''}
+        </div>
+        <div class="actions"><button class="btn-primary" id="s-save" type="button">حفظ</button><small id="s-msg" class="muted"></small></div>
+      </form>`;
+    const curEl = () => document.getElementById('s-cur');
+    const refreshCur = () => {
+      const p = document.getElementById('s-product').value, w = document.getElementById('s-from').value;
+      curEl().textContent = balance(movements, p, w);
+    };
+    const toggleSerial = () => {
+      const p = products.find(x => x.id === document.getElementById('s-product').value);
+      const box = document.getElementById('s-serial-box');
+      if (box) box.style.display = p?.trackSerial ? '' : 'none';
+    };
+    document.getElementById('s-product').onchange = () => { refreshCur(); toggleSerial(); };
+    toggleSerial();
+    document.getElementById('s-product').onchange = () => { refreshCur(); toggleSerial(); };
+    document.getElementById('s-from').onchange = refreshCur;
+    refreshCur();
+
+    document.getElementById('s-save').onclick = async () => {
+      const msg = document.getElementById('s-msg');
+      const productId = document.getElementById('s-product').value;
+      const fromW = document.getElementById('s-from').value;
+      const qtyRaw = Number(document.getElementById('s-qty').value);
+      const today = todayStr();
+      const now = balance(movements, productId, fromW);
+      const batch = writeBatch(db);
+      try {
+        if (kind === 'opening') {
+          validateMovement({ type: 'opening', qty: qtyRaw }, now);
+          const prod = products.find(p => p.id === productId);
+          const serials = parseSerials(document.getElementById('s-serials')?.value);
+          if (prod?.trackSerial) {
+            if (serials.length !== qtyRaw) throw new Error(`لازم تكتب ${qtyRaw} سيريال، ومكتوب ${serials.length}`);
+            for (const sn of serials) {
+              if (serialState(serialEvents, sn)) throw new Error(`السيريال ${sn} موجود قبل كده`);
+              batch.set(doc(collection(db, 'serialEvents')), { serial: sn, status: 'in_stock', warehouseId: fromW, productId, at: today, by: who() });
+            }
+          }
+          batch.set(doc(collection(db, 'stockMovements')), { type: 'opening', productId, warehouseId: fromW, qty: qtyRaw, delta: qtyRaw, date: today, by: who(), createdAt: serverTimestamp() });
+        } else if (kind === 'transfer') {
+          const toW = document.getElementById('s-to').value;
+          const pair = transferPair({ productId, fromWarehouse: fromW, toWarehouse: toW, qty: qtyRaw, date: today, by: who() }, now, movements);
+          pair.forEach(m => batch.set(doc(collection(db, 'stockMovements')), { ...m, delta: signedQty(m), createdAt: serverTimestamp() }));
+        } else if (kind === 'count') {
+          const diff = qtyRaw - now;
+          if (diff === 0) { msg.textContent = 'مفيش فرق بين الرصيد والجرد'; return; }
+          validateMovement({ type: 'adjust', qty: diff }, now);
+          batch.set(doc(collection(db, 'stockMovements')), { type: 'adjust', productId, warehouseId: fromW, qty: diff, delta: diff, date: today, by: who(), createdAt: serverTimestamp() });
+        }
+        await guardStock(kind === 'count' ? 'count' : 'movement'); await batch.commit();
+        msg.textContent = 'تم الحفظ ✓';
+        setTimeout(renderWarehouses, 400);
+      } catch (err) {
+        msg.textContent = err.message.includes('مش كفاية') || err.message.includes('لازم') || err.message.includes('مختلفين') ? err.message : 'مش قادر أحفظ الحركة دلوقتي';
+      }
+    };
+  }
+
+
+  // ===== صرف مخزون العقود =====
+  async function renderContractIssue() {
+    viewEl.innerHTML = '<p class="muted">جاري التحميل...</p>';
+    const [st, cs] = await Promise.all([loadStock(), getDocs(collection(db, 'contracts'))]);
+    const contracts = cs.docs.map(d => ({ id: d.id, ...d.data() }));
+    const { warehouses, products, movements, serialEvents } = st;
+    viewEl.innerHTML = `
+      <h2 style="margin:0 0 12px">صرف مخزون لعقد</h2>
+      <form class="card-form" novalidate><div class="grid">
+        <label>العقد<select id="ci-contract">${contracts.map(c => `<option value="${c.id}">${c.customerName} — ${c.device}</option>`).join('')}</select></label>
+        <label>الصنف<select id="ci-product">${opts(products)}</select></label>
+        <label>المخزن<select id="ci-warehouse">${opts(warehouses)}</select></label>
+        <label>الكمية<input id="ci-qty" type="number" min="1" step="1" value="1"></label>
+        <label id="ci-serial-box" style="display:none">السيريالات<textarea id="ci-serials" rows="4" placeholder="سطر لكل جهاز"></textarea></label>
+        <label class="muted">الرصيد: <b id="ci-cur">—</b></label>
+      </div>
+      <div class="actions"><button class="btn-primary" id="ci-save" type="button">صرف للعقد</button><small id="ci-msg" class="muted"></small></div>
+      </form>`;
+    if (!contracts.length) { document.getElementById('ci-msg').textContent = 'لازم تعمل عقد الأول'; return; }
+    const refresh = () => {
+      const pid = document.getElementById('ci-product').value, wid = document.getElementById('ci-warehouse').value;
+      document.getElementById('ci-cur').textContent = balance(movements, pid, wid);
+      const p = products.find(x => x.id === pid);
+      document.getElementById('ci-serial-box').style.display = p?.trackSerial ? '' : 'none';
+    };
+    ['ci-product','ci-warehouse'].forEach(id => document.getElementById(id).onchange = refresh);
+    refresh();
+    document.getElementById('ci-save').onclick = async () => {
+      const msg = document.getElementById('ci-msg');
+      const contractId = document.getElementById('ci-contract').value;
+      const productId = document.getElementById('ci-product').value;
+      const warehouseId = document.getElementById('ci-warehouse').value;
+      const qty = Number(document.getElementById('ci-qty').value);
+      const p = products.find(x => x.id === productId);
+      try {
+        const now = balance(movements, productId, warehouseId);
+        validateMovement({ type: 'out', qty }, now);
+        const serials = validateSerialIssue({ trackSerial: !!p?.trackSerial, qty, serials: parseSerials(document.getElementById('ci-serials').value), serialEvents, warehouseId });
+        const batch = writeBatch(db);
+        batch.set(doc(collection(db, 'stockMovements')), { type: 'out', productId, warehouseId, qty, delta: -qty, contractId, date: todayStr(), by: who(), createdAt: serverTimestamp() });
+        serials.forEach(sn => batch.set(doc(collection(db, 'serialEvents')), { serial: sn, status: 'sold', warehouseId: null, contractId, productId, at: todayStr(), by: who() }));
+        await guardStock('movement'); await batch.commit();
+        msg.textContent = 'تم الصرف للعقد ✓';
+        setTimeout(renderContractIssue, 400);
+      } catch (err) {
+        msg.textContent = err.message.includes('لازم') || err.message.includes('مش') || err.message.includes('حالته') || err.message.includes('مخزن') || err.message.includes('الرصيد') ? err.message : 'مش قادر أصرف الحركة دلوقتي';
+      }
+    };
+  }
+
+  // ===== تتبع القطعة بالرقم =====
+  async function renderSerialTrace() {
+    viewEl.innerHTML = `
+      <h2 style="margin:0 0 12px">تتبع القطع بالرقم</h2>
+      <div class="toolbar"><input id="sn-input" placeholder="اكتب السيريال" style="flex:1;max-width:320px"><button class="btn-primary" id="sn-go" type="button">بحث</button></div>
+      <div id="sn-result"></div>`;
+    const go = async () => {
+      const sn = document.getElementById('sn-input').value.trim();
+      const out = document.getElementById('sn-result');
+      if (!sn) { out.innerHTML = ''; return; }
+      const se = await getDocs(collection(db, 'serialEvents'));
+      const events = se.docs.map(d => ({ id: d.id, ...d.data() }));
+      const st = serialState(events, sn);
+      out.innerHTML = !st ? '<p class="muted">السيريال ده مش موجود</p>' : `
+        <div class="kpis"><div class="kpi"><span>الحالة الحالية</span><b>${st.status === 'in_stock' ? 'في المخزن' : 'متباع'}</b></div></div>
+        <div class="table-wrap" style="margin-top:12px"><table>
+          <thead><tr><th>التاريخ</th><th>الحالة</th><th>العقد</th></tr></thead>
+          <tbody>${st.history.map(h => `<tr><td>${h.at}</td><td>${h.status === 'in_stock' ? 'دخل المخزن' : 'اتباع'}</td><td>${h.contractId || '—'}</td></tr>`).join('')}</tbody>
+        </table></div>`;
+    };
+    document.getElementById('sn-go').onclick = go;
+    document.getElementById('sn-input').onkeydown = (e) => { if (e.key === 'Enter') go(); };
+  }
+
+
+  // ===== المشتريات والموردين =====
+  async function loadPurchasing() {
+    const [sup, pur, pay] = await Promise.all([
+      getDocs(collection(db, 'suppliers')),
+      getDocs(collection(db, 'purchases')),
+      getDocs(collection(db, 'supplierPayments')),
+    ]);
+    return {
+      suppliers: sup.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => a.name.localeCompare(b.name, 'ar')),
+      purchases: pur.docs.map(d => ({ id: d.id, ...d.data() })),
+      payments: pay.docs.map(d => ({ id: d.id, ...d.data() })),
+    };
+  }
+
+  async function renderSuppliers() {
+    viewEl.innerHTML = '<p class="muted">جاري التحميل...</p>';
+    const { suppliers, purchases, payments } = await loadPurchasing();
+    const pret = (await getDocs(collection(db, 'purchaseReturns'))).docs.map(d => d.data());
+    viewEl.innerHTML = `
+      <div class="toolbar"><button class="btn-primary" id="su-new" type="button">مورد جديد</button></div>
+      <div id="su-form-box"></div>
+      <div class="table-wrap"><table>
+        <thead><tr><th>المورد</th><th>التليفون</th><th>العنوان</th><th>المستحق له</th></tr></thead>
+        <tbody>${suppliers.length ? suppliers.map(x => `<tr>
+          <td>${x.name}</td><td>${x.phone || '—'}</td><td>${x.address || '—'}</td>
+          <td><b>${fmt(supplierDue(purchases, payments, x.id, pret))}</b> ج.م</td></tr>`).join('')
+          : '<tr><td colspan="4" class="muted">مفيش موردين</td></tr>'}</tbody></table></div>`;
+    document.getElementById('su-new').onclick = () => {
+      const box = document.getElementById('su-form-box');
+      box.innerHTML = `
+        <form class="card-form" novalidate style="margin:16px 0">
+          <div class="grid">
+            <label>اسم المورد<input id="su-name"><small class="ferr" id="sue-name"></small></label>
+            <label>التليفون<input id="su-phone" inputmode="tel"><small class="ferr" id="sue-phone"></small></label>
+            <label>العنوان<input id="su-address"></label>
+          </div>
+          <div class="actions"><button class="btn-primary" id="su-save" type="button">حفظ المورد</button><small id="su-msg" class="muted"></small></div>
+        </form>`;
+      document.getElementById('su-save').onclick = async () => {
+        const r = validateSupplier({ name: document.getElementById('su-name').value, phone: document.getElementById('su-phone').value, address: document.getElementById('su-address').value });
+        document.querySelectorAll('[id^="sue-"]').forEach(e => e.textContent = '');
+        if (!r.ok) { for (const k in r.errors) document.getElementById('sue-' + k).textContent = r.errors[k]; return; }
+        try {
+          await addDoc(collection(db, 'suppliers'), { ...r.supplier, createdBy: who(), createdAt: serverTimestamp() });
+          renderSuppliers();
+        } catch (err) { document.getElementById('su-msg').textContent = 'مش قادر أحفظ المورد دلوقتي'; }
+      };
+    };
+  }
+
+  async function renderPurchaseInvoice() {
+    viewEl.innerHTML = '<p class="muted">جاري التحميل...</p>';
+    const [pc, st] = await Promise.all([loadPurchasing(), loadStock()]);
+    const { suppliers } = pc;
+    const { warehouses, products, movements } = st;
+    if (!suppliers.length || !products.length || !warehouses.length) {
+      viewEl.innerHTML = '<p class="muted">لازم يكون عندك مورد وصنف ومخزن الأول</p>'; return;
+    }
+    viewEl.innerHTML = `
+      <h2 style="margin:0 0 12px">فاتورة شراء</h2>
+      <form class="card-form" novalidate><div class="grid">
+        <label>المورد<select id="pi-supplier">${opts(suppliers)}</select></label>
+        <label>الصنف<select id="pi-product">${opts(products)}</select></label>
+        <label>المخزن<select id="pi-warehouse">${opts(warehouses)}</select></label>
+        <label>الكمية<input id="pi-qty" type="number" min="1" step="1" value="1"></label>
+        <label>سعر الوحدة (ج.م)<input id="pi-cost" type="number" min="0" step="0.01"></label>
+        <label>المدفوع نقداً (ج.م)<input id="pi-paid" type="number" min="0" step="0.01" value="0"></label>
+        <label id="pi-serial-box" style="display:none">السيريالات (سطر لكل جهاز)<textarea id="pi-serials" rows="4"></textarea></label>
+      </div>
+      <p class="muted" id="pi-sum"></p>
+      <div class="actions"><button class="btn-primary" id="pi-save" type="button">حفظ الفاتورة</button><small id="pi-msg" class="muted"></small></div>
+      </form>`;
+    const toP = (v) => Math.round(Number(v || 0) * 100);
+    const refresh = () => {
+      const p = products.find(x => x.id === document.getElementById('pi-product').value);
+      document.getElementById('pi-serial-box').style.display = p?.trackSerial ? '' : 'none';
+      const total = toP(document.getElementById('pi-cost').value) * Number(document.getElementById('pi-qty').value || 0);
+      document.getElementById('pi-sum').textContent = `إجمالي الفاتورة: ${fmt(total)} ج.م — الآجل: ${fmt(total - toP(document.getElementById('pi-paid').value))} ج.م`;
+    };
+    viewEl.querySelectorAll('input,select').forEach(el => el.addEventListener('input', refresh));
+    viewEl.querySelectorAll('select').forEach(el => el.addEventListener('change', refresh));
+    refresh();
+
+    document.getElementById('pi-save').onclick = async () => {
+      const msg = document.getElementById('pi-msg');
+      const supplierId = document.getElementById('pi-supplier').value;
+      const productId = document.getElementById('pi-product').value;
+      const warehouseId = document.getElementById('pi-warehouse').value;
+      const qty = Number(document.getElementById('pi-qty').value);
+      const unitCost = toP(document.getElementById('pi-cost').value);
+      const paidNow = toP(document.getElementById('pi-paid').value);
+      const p = products.find(x => x.id === productId);
+      const serials = parseSerials(document.getElementById('pi-serials').value);
+      try {
+        const inv = validatePurchase({ supplierId, productId, warehouseId, qty, unitCost, paidNow, serials, trackSerial: !!p?.trackSerial });
+        const batch = writeBatch(db);
+        const pRef = doc(collection(db, 'purchases'));
+        batch.set(pRef, { supplierId, productId, warehouseId, qty, unitCost, total: inv.total, paidNow: inv.paidNow, due: inv.due, date: todayStr(), by: who(), createdAt: serverTimestamp() });
+        batch.set(doc(collection(db, 'stockMovements')), { type: 'in', productId, warehouseId, qty, delta: qty, purchaseId: pRef.id, date: todayStr(), by: who(), createdAt: serverTimestamp() });
+        serials.forEach(sn => batch.set(doc(collection(db, 'serialEvents')), { serial: sn, status: 'in_stock', warehouseId, productId, purchaseId: pRef.id, at: todayStr(), by: who() }));
+        await guardStock('movement'); await batch.commit();
+        msg.textContent = 'تم حفظ الفاتورة ✓';
+        setTimeout(renderPurchaseInvoice, 400);
+      } catch (err) {
+        msg.textContent = err.message.includes('لازم') || err.message.includes('المورد') || err.message.includes('الصنف') || err.message.includes('المخزن') || err.message.includes('الكمية') || err.message.includes('المدفوع') || err.message.includes('مش بيتتبع') || err.message.includes('بالقروش') || err.message.includes('أكبر من صفر') || err.message.includes('ومش سالب') ? err.message : 'مش قادر أحفظ الفاتورة دلوقتي';
+      }
+    };
+  }
+
+  async function renderSupplierPayments() {
+    viewEl.innerHTML = '<p class="muted">جاري التحميل...</p>';
+    const { suppliers, purchases, payments } = await loadPurchasing();
+    if (!suppliers.length) { viewEl.innerHTML = '<p class="muted">مفيش موردين</p>'; return; }
+    viewEl.innerHTML = `
+      <h2 style="margin:0 0 12px">دفعة لمورد</h2>
+      <form class="card-form" novalidate><div class="grid">
+        <label>المورد<select id="sp-supplier">${opts(suppliers)}</select></label>
+        <label>المستحق له الآن<input id="sp-due" readonly></label>
+        <label>المبلغ المدفوع (ج.م)<input id="sp-amount" type="number" min="0" step="0.01"></label>
+      </div>
+      <div class="actions"><button class="btn-primary" id="sp-save" type="button">سجل الدفعة</button><small id="sp-msg" class="muted"></small></div>
+      </form>`;
+    const pret = (await getDocs(collection(db, 'purchaseReturns'))).docs.map(d => d.data());
+    const dueOf = () => supplierDue(purchases, payments, document.getElementById('sp-supplier').value, pret);
+    const showDue = () => { document.getElementById('sp-due').value = fmt(dueOf()) + ' ج.م'; };
+    document.getElementById('sp-supplier').onchange = showDue;
+    showDue();
+    document.getElementById('sp-save').onclick = async () => {
+      const msg = document.getElementById('sp-msg');
+      try {
+        const amount = validateSupplierPayment(Math.round(Number(document.getElementById('sp-amount').value) * 100), dueOf());
+        await addDoc(collection(db, 'supplierPayments'), { supplierId: document.getElementById('sp-supplier').value, amount, date: todayStr(), by: who(), createdAt: serverTimestamp() });
+        renderSupplierPayments();
+      } catch (err) {
+        msg.textContent = err.message.includes('المبلغ') ? err.message : 'مش قادر أسجل الدفعة دلوقتي';
+      }
+    };
+  }
+
+
+  // ===== الخزينة والمالية =====
+  async function loadCash() {
+    const get = async (name) => (await getDocs(collection(db, name))).docs.map(d => ({ id: d.id, ...d.data() }));
+    const [payments, supplierPayments, purchases, vouchers, expenses] = await Promise.all([
+      get('payments'), get('supplierPayments'), get('purchases'), get('vouchers'), get('expenses'),
+    ]);
+    return { payments, supplierPayments, purchases, vouchers, expenses };
+  }
+  const todayDate = () => todayStr();
+
+  async function renderCashbox() {
+    viewEl.innerHTML = '<p class="muted">جاري التحميل...</p>';
+    const src = await loadCash();
+    const rows = cashLedger(src).reverse();
+    viewEl.innerHTML = `
+      <div class="kpis"><div class="kpi"><span>رصيد الخزينة الحالي</span><b>${fmt(cashBalance(src))} ج.م</b></div></div>
+      <h3 class="sec">حركات الخزينة</h3>
+      <div class="table-wrap"><table>
+        <thead><tr><th>التاريخ</th><th>النوع</th><th>الطرف</th><th>داخل</th><th>خارج</th></tr></thead>
+        <tbody>${rows.length ? rows.map(r => `<tr>
+          <td>${r.date}</td><td>${r.kind}</td><td>${r.party || '—'}</td>
+          <td>${r.sign > 0 ? fmt(r.amount) : ''}</td><td>${r.sign < 0 ? fmt(r.amount) : ''}</td></tr>`).join('')
+          : '<tr><td colspan="5" class="muted">مفيش حركات بعد</td></tr>'}</tbody></table></div>`;
+  }
+
+  async function renderVouchers() {
+    viewEl.innerHTML = `
+      <h2 style="margin:0 0 12px">سند قبض / صرف</h2>
+      <form class="card-form" novalidate><div class="grid">
+        <label>النوع<select id="v-type"><option value="receipt">سند قبض</option><option value="payment">سند صرف</option></select></label>
+        <label>المبلغ (ج.م)<input id="v-amount" type="number" min="0" step="0.01"></label>
+        <label>من / إلى<input id="v-party"></label>
+        <label>السبب<input id="v-reason"></label>
+      </div>
+      <div class="actions"><button class="btn-primary" id="v-save" type="button">حفظ السند</button><small id="v-msg" class="muted"></small></div>
+      </form>`;
+    document.getElementById('v-save').onclick = async () => {
+      const msg = document.getElementById('v-msg');
+      try {
+        const v = validateVoucher({
+          type: document.getElementById('v-type').value,
+          amount: Math.round(Number(document.getElementById('v-amount').value) * 100),
+          party: document.getElementById('v-party').value,
+          reason: document.getElementById('v-reason').value,
+        });
+        await addDoc(collection(db, 'vouchers'), { ...v, date: todayDate(), by: who(), createdAt: serverTimestamp() });
+        msg.textContent = 'تم حفظ السند ✓';
+        setTimeout(renderVouchers, 400);
+      } catch (err) {
+        msg.textContent = err.message.includes('المبلغ') || err.message.includes('الطرف') || err.message.includes('قبض') ? err.message : 'مش قادر أحفظ السند دلوقتي';
+      }
+    };
+  }
+
+  async function renderExpenses() {
+    viewEl.innerHTML = '<p class="muted">جاري التحميل...</p>';
+    const ex = (await getDocs(collection(db, 'expenses'))).docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => b.date.localeCompare(a.date));
+    viewEl.innerHTML = `
+      <h2 style="margin:0 0 12px">مصروف جديد</h2>
+      <form class="card-form" novalidate><div class="grid">
+        <label>البند<input id="e-cat" placeholder="مثال: كهرباء، إيجار، مواصلات"></label>
+        <label>المبلغ (ج.م)<input id="e-amount" type="number" min="0" step="0.01"></label>
+        <label>ملاحظة<input id="e-note"></label>
+      </div>
+      <div class="actions"><button class="btn-primary" id="e-save" type="button">حفظ المصروف</button><small id="e-msg" class="muted"></small></div>
+      </form>
+      <h3 class="sec">المصروفات</h3>
+      <div class="table-wrap"><table>
+        <thead><tr><th>التاريخ</th><th>البند</th><th>المبلغ</th><th>ملاحظة</th></tr></thead>
+        <tbody>${ex.length ? ex.map(e => `<tr><td>${e.date}</td><td>${e.category}</td><td>${fmt(e.amount)}</td><td>${e.note || '—'}</td></tr>`).join('')
+          : '<tr><td colspan="4" class="muted">مفيش مصروفات</td></tr>'}</tbody></table></div>`;
+    document.getElementById('e-save').onclick = async () => {
+      const msg = document.getElementById('e-msg');
+      try {
+        const e = validateExpense({
+          amount: Math.round(Number(document.getElementById('e-amount').value) * 100),
+          category: document.getElementById('e-cat').value,
+          note: document.getElementById('e-note').value,
+        });
+        await addDoc(collection(db, 'expenses'), { ...e, date: todayDate(), by: who(), createdAt: serverTimestamp() });
+        renderExpenses();
+      } catch (err) {
+        msg.textContent = err.message.includes('المبلغ') || err.message.includes('البند') ? err.message : 'مش قادر أحفظ المصروف دلوقتي';
+      }
+    };
+  }
+
+
+  // ===== المرتجعات =====
+  async function renderSalesReturn() {
+    viewEl.innerHTML = '<p class="muted">جاري التحميل...</p>';
+    const [st, cs] = await Promise.all([loadStock(), getDocs(collection(db, 'contracts'))]);
+    const contracts = cs.docs.map(d => ({ id: d.id, ...d.data() }));
+    const { warehouses, products, serialEvents } = st;
+    if (!contracts.length) { viewEl.innerHTML = '<p class="muted">مفيش عقود</p>'; return; }
+    viewEl.innerHTML = `
+      <h2 style="margin:0 0 12px">مرتجع مبيعات</h2>
+      <form class="card-form" novalidate><div class="grid">
+        <label>العقد<select id="sr-contract">${contracts.map(c => `<option value="${c.id}">${c.customerName} — ${c.device}</option>`).join('')}</select></label>
+        <label>الصنف<select id="sr-product">${opts(products)}</select></label>
+        <label>المخزن اللي يرجع له<select id="sr-warehouse">${opts(warehouses)}</select></label>
+        <label>الكمية<input id="sr-qty" type="number" min="1" step="1" value="1"></label>
+        <label>المبلغ المردود للعميل (ج.م)<input id="sr-refund" type="number" min="0" step="0.01" value="0"></label>
+        <label id="sr-serial-box" style="display:none">السيريالات<textarea id="sr-serials" rows="3"></textarea></label>
+      </div>
+      <div class="actions"><button class="btn-primary" id="sr-save" type="button">تسجيل المرتجع</button><small id="sr-msg" class="muted"></small></div>
+      </form>`;
+    document.getElementById('sr-product').onchange = () => {
+      const p = products.find(x => x.id === document.getElementById('sr-product').value);
+      document.getElementById('sr-serial-box').style.display = p?.trackSerial ? '' : 'none';
+    };
+    document.getElementById('sr-product').onchange();
+    document.getElementById('sr-save').onclick = async () => {
+      const msg = document.getElementById('sr-msg');
+      const contractId = document.getElementById('sr-contract').value;
+      const productId = document.getElementById('sr-product').value;
+      const warehouseId = document.getElementById('sr-warehouse').value;
+      const qty = Number(document.getElementById('sr-qty').value);
+      const refund = Math.round(Number(document.getElementById('sr-refund').value || 0) * 100);
+      const p = products.find(x => x.id === productId);
+      const serials = parseSerials(document.getElementById('sr-serials').value);
+      try {
+        validateSalesReturn({ contractId, productId, warehouseId, qty, serials, trackSerial: !!p?.trackSerial, serialEvents, refund });
+        const c = contracts.find(x => x.id === contractId);
+        const batch = writeBatch(db);
+        const rRef = doc(collection(db, 'salesReturns'));
+        batch.set(rRef, { contractId, productId, warehouseId, qty, refund, date: todayStr(), by: who(), createdAt: serverTimestamp() });
+        batch.set(doc(collection(db, 'stockMovements')), { type: 'in', productId, warehouseId, qty, delta: qty, salesReturnId: rRef.id, date: todayStr(), by: who(), createdAt: serverTimestamp() });
+        serials.forEach(sn => batch.set(doc(collection(db, 'serialEvents')), { serial: sn, status: 'in_stock', warehouseId, productId, salesReturnId: rRef.id, at: todayStr(), by: who() }));
+        if (refund > 0) batch.set(doc(collection(db, 'vouchers')), { type: 'payment', amount: refund, party: c?.customerName || '', reason: 'مرتجع مبيعات', date: todayStr(), by: who(), createdAt: serverTimestamp() });
+        await guardStock('movement'); await batch.commit();
+        msg.textContent = 'تم تسجيل المرتجع ✓';
+        setTimeout(renderSalesReturn, 400);
+      } catch (err) {
+        msg.textContent = err.message.match(/لازم|مش|مخزن|العقد|الصنف|الكمية|صفر|بالسيريال|بيتتبع/) ? err.message : 'مش قادر أسجل المرتجع دلوقتي';
+      }
+    };
+  }
+
+  async function renderPurchaseReturn() {
+    viewEl.innerHTML = '<p class="muted">جاري التحميل...</p>';
+    const [pc, st] = await Promise.all([loadPurchasing(), loadStock()]);
+    const { suppliers } = pc;
+    const { warehouses, products, movements, serialEvents } = st;
+    const returns = (await getDocs(collection(db, 'purchaseReturns'))).docs.map(d => d.data());
+    if (!suppliers.length) { viewEl.innerHTML = '<p class="muted">مفيش موردين</p>'; return; }
+    viewEl.innerHTML = `
+      <h2 style="margin:0 0 12px">مرتجع مشتريات</h2>
+      <form class="card-form" novalidate><div class="grid">
+        <label>المورد<select id="pr-supplier">${opts(suppliers)}</select></label>
+        <label>الصنف<select id="pr-product">${opts(products)}</select></label>
+        <label>المخزن<select id="pr-warehouse">${opts(warehouses)}</select></label>
+        <label>الكمية<input id="pr-qty" type="number" min="1" step="1" value="1"></label>
+        <label>قيمة المرتجع المخصومة من المستحق (ج.م)<input id="pr-credit" type="number" min="0" step="0.01" value="0"></label>
+        <label id="pr-serial-box" style="display:none">السيريالات<textarea id="pr-serials" rows="3"></textarea></label>
+        <label class="muted">الرصيد: <b id="pr-cur">—</b></label>
+      </div>
+      <div class="actions"><button class="btn-primary" id="pr-save" type="button">تسجيل المرتجع</button><small id="pr-msg" class="muted"></small></div>
+      </form>`;
+    const refresh = () => {
+      const pid = document.getElementById('pr-product').value, wid = document.getElementById('pr-warehouse').value;
+      document.getElementById('pr-cur').textContent = balance(movements, pid, wid);
+      const p = products.find(x => x.id === pid);
+      document.getElementById('pr-serial-box').style.display = p?.trackSerial ? '' : 'none';
+    };
+    ['pr-product','pr-warehouse'].forEach(id => document.getElementById(id).onchange = refresh);
+    refresh();
+    document.getElementById('pr-save').onclick = async () => {
+      const msg = document.getElementById('pr-msg');
+      const supplierId = document.getElementById('pr-supplier').value;
+      const productId = document.getElementById('pr-product').value;
+      const warehouseId = document.getElementById('pr-warehouse').value;
+      const qty = Number(document.getElementById('pr-qty').value);
+      const credit = Math.round(Number(document.getElementById('pr-credit').value || 0) * 100);
+      const p = products.find(x => x.id === productId);
+      const serials = parseSerials(document.getElementById('pr-serials').value);
+      try {
+        validatePurchaseReturn({ productId, warehouseId, qty, serials, trackSerial: !!p?.trackSerial, serialEvents, balanceNow: balance(movements, productId, warehouseId), credit });
+        const batch = writeBatch(db);
+        const rRef = doc(collection(db, 'purchaseReturns'));
+        batch.set(rRef, { supplierId, productId, warehouseId, qty, credit, date: todayStr(), by: who(), createdAt: serverTimestamp() });
+        batch.set(doc(collection(db, 'stockMovements')), { type: 'out', productId, warehouseId, qty, delta: -qty, purchaseReturnId: rRef.id, date: todayStr(), by: who(), createdAt: serverTimestamp() });
+        serials.forEach(sn => batch.set(doc(collection(db, 'serialEvents')), { serial: sn, status: 'returned_to_supplier', warehouseId: null, productId, purchaseReturnId: rRef.id, at: todayStr(), by: who() }));
+        await guardStock('movement'); await batch.commit();
+        msg.textContent = 'تم تسجيل المرتجع ✓';
+        setTimeout(renderPurchaseReturn, 400);
+      } catch (err) {
+        msg.textContent = err.message.match(/لازم|مش|مخزن|الرصيد|الكمية|صفر|بالسيريال|بيتتبع|الصنف/) ? err.message : 'مش قادر أسجل المرتجع دلوقتي';
+      }
+    };
+  }
+
+
+  // ===== الحسابات =====
+  async function loadAccounting() {
+    const get = async (name) => (await getDocs(collection(db, name))).docs.map(d => ({ id: d.id, ...d.data() }));
+    const [contracts, payments, purchases, supplierPayments, expenses, stockMovements, products, journalEntries] = await Promise.all(
+      ['contracts','payments','purchases','supplierPayments','expenses','stockMovements','products','journalEntries'].map(get));
+    return derivedEntries({ contracts, payments, purchases, supplierPayments, expenses, stockMovements, products, journalEntries });
+  }
+
+  async function renderChart() {
+    viewEl.innerHTML = `
+      <p class="muted">دليل الحسابات ثابت في النظام، والأرقام بتتحدث من القيود.</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>الكود</th><th>الحساب</th><th>النوع</th></tr></thead>
+        <tbody>${ACCOUNTS.map(a => `<tr><td>${a.code}</td><td>${a.name}</td><td>${({asset:'أصول',liability:'التزامات',equity:'حقوق ملكية',revenue:'إيرادات',expense:'مصروفات'})[a.type]}</td></tr>`).join('')}</tbody></table></div>`;
+  }
+
+  async function renderJournal() {
+    viewEl.innerHTML = '<p class="muted">جاري التحميل...</p>';
+    const entries = await loadAccounting();
+    const name = (code) => ACCOUNTS.find(a => a.code === code)?.name || code;
+    viewEl.innerHTML = `
+      <h2 style="margin:0 0 12px">قيد يدوي</h2>
+      <form class="card-form" novalidate><div class="grid">
+        <label>التاريخ<input id="j-date" type="date" value="${todayStr()}"></label>
+        <label>الحساب المدين<select id="j-dr">${ACCOUNTS.map(a => `<option value="${a.code}">${a.code} — ${a.name}</option>`).join('')}</select></label>
+        <label>الحساب الدائن<select id="j-cr">${ACCOUNTS.map(a => `<option value="${a.code}">${a.code} — ${a.name}</option>`).join('')}</select></label>
+        <label>المبلغ (ج.م)<input id="j-amount" type="number" min="0" step="0.01"></label>
+      </div>
+      <div class="actions"><button class="btn-primary" id="j-save" type="button">حفظ القيد</button><small id="j-msg" class="muted"></small></div>
+      </form>
+      <h3 class="sec">القيود</h3>
+      <div class="table-wrap"><table>
+        <thead><tr><th>التاريخ</th><th>المصدر</th><th>الحساب</th><th>مدين</th><th>دائن</th></tr></thead>
+        <tbody>${entries.length ? entries.slice().reverse().flatMap(e => e.lines.map((l, i) => `<tr>
+          <td>${i === 0 ? e.date : ''}</td><td>${i === 0 ? e.source : ''}</td><td>${name(l.account)}</td>
+          <td>${l.debit ? fmt(l.debit) : ''}</td><td>${l.credit ? fmt(l.credit) : ''}</td></tr>`)).join('')
+          : '<tr><td colspan="5" class="muted">مفيش قيود بعد</td></tr>'}</tbody></table></div>`;
+    document.getElementById('j-save').onclick = async () => {
+      const msg = document.getElementById('j-msg');
+      const amount = Math.round(Number(document.getElementById('j-amount').value) * 100);
+      const dr = document.getElementById('j-dr').value, cr = document.getElementById('j-cr').value;
+      try {
+        const lines = [{ account: dr, debit: amount }, { account: cr, credit: amount }];
+        validateEntry(lines);
+        const entryDate = document.getElementById('j-date').value;
+        const lockSnap = await getDoc(doc(db, 'settings', 'main'));
+        assertNotLocked(entryDate, lockSnap.exists() ? lockSnap.data().lockDate : '');
+        await addDoc(collection(db, 'journalEntries'), { date: document.getElementById('j-date').value, lines, by: who(), createdAt: serverTimestamp() });
+        renderJournal();
+      } catch (err) {
+        msg.textContent = err.message.includes('مقفولة') || err.message.includes('متوازن') || err.message.includes('قروش') || err.message.includes('مدين') || err.message.includes('حساب') || err.message.includes('لازم') ? err.message : 'مش قادر أحفظ القيد دلوقتي';
+      }
+    };
+  }
+
+  async function renderReports() {
+    viewEl.innerHTML = '<p class="muted">جاري الحساب...</p>';
+    const entries = await loadAccounting();
+    const tb = trialBalance(entries);
+    const is = incomeStatement(tb);
+    const fmtBal = (n) => n >= 0 ? fmt(n) : `(${fmt(-n)})`;
+    viewEl.innerHTML = `
+      <div class="kpis">
+        <div class="kpi"><span>الإيرادات</span><b>${fmt(is.revenue)} ج.م</b></div>
+        <div class="kpi"><span>المصروفات (تكلفة + مصاريف)</span><b>${fmt(is.expenses)} ج.م</b></div>
+        <div class="kpi"><span>صافي الربح</span><b>${fmtBal(is.netProfit)} ج.م</b></div>
+        <div class="kpi"><span>ميزان المراجعة</span><b>${tb.balanced ? 'متوازن ✓' : 'غير متوازن ✗'}</b></div>
+      </div>
+      <h3 class="sec">ميزان المراجعة</h3>
+      <div class="table-wrap"><table>
+        <thead><tr><th>الكود</th><th>الحساب</th><th>مدين</th><th>دائن</th><th>الرصيد</th></tr></thead>
+        <tbody>${tb.rows.map(r => `<tr><td>${r.code}</td><td>${r.name}</td><td>${fmt(r.debit)}</td><td>${fmt(r.credit)}</td><td>${fmtBal(r.balance)}</td></tr>`).join('')}
+          <tr><td></td><td><b>الإجمالي</b></td><td><b>${fmt(tb.totalDebit)}</b></td><td><b>${fmt(tb.totalCredit)}</b></td><td></td></tr></tbody></table></div>`;
+  }
+
+
+  // ===== الأصول الثابتة =====
+  async function renderAssets() {
+    viewEl.innerHTML = '<p class="muted">جاري التحميل...</p>';
+    const as = (await getDocs(collection(db, 'fixedAssets'))).docs.map(d => ({ id: d.id, ...d.data() }));
+    const today = todayStr().slice(0, 7);
+    viewEl.innerHTML = `
+      <h2 style="margin:0 0 12px">أصل ثابت جديد</h2>
+      <form class="card-form" novalidate><div class="grid">
+        <label>اسم الأصل<input id="fa-name"></label>
+        <label>التكلفة (ج.م)<input id="fa-cost" type="number" min="0" step="0.01"></label>
+        <label>العمر الإنتاجي (سنين)<input id="fa-years" type="number" min="1" step="1" value="5"></label>
+        <label>القيمة المتبقية (ج.م)<input id="fa-salvage" type="number" min="0" step="0.01" value="0"></label>
+        <label>تاريخ الشراء<input id="fa-date" type="date" value="${todayStr()}"></label>
+      </div>
+      <div class="actions"><button class="btn-primary" id="fa-save" type="button">حفظ الأصل</button><small id="fa-msg" class="muted"></small></div>
+      </form>
+      <h3 class="sec">سجل الأصول</h3>
+      <div class="table-wrap"><table>
+        <thead><tr><th>الأصل</th><th>تاريخ الشراء</th><th>التكلفة</th><th>الإهلاك المتراكم</th><th>القيمة الدفترية</th></tr></thead>
+        <tbody>${as.length ? as.map(a => {
+          const d = accumulatedDepreciation(a, today);
+          return `<tr><td>${a.name}</td><td>${a.purchaseDate}</td><td>${fmt(a.cost)}</td><td>${fmt(d.accumulated)}</td><td><b>${fmt(d.netBook)}</b></td></tr>`;
+        }).join('') : '<tr><td colspan="5" class="muted">مفيش أصول</td></tr>'}</tbody></table></div>`;
+    document.getElementById('fa-save').onclick = async () => {
+      const msg = document.getElementById('fa-msg');
+      try {
+        const v = validateAsset({
+          name: document.getElementById('fa-name').value,
+          cost: Math.round(Number(document.getElementById('fa-cost').value) * 100),
+          usefulYears: Number(document.getElementById('fa-years').value),
+          salvage: Math.round(Number(document.getElementById('fa-salvage').value || 0) * 100),
+          purchaseDate: document.getElementById('fa-date').value,
+        });
+        await addDoc(collection(db, 'fixedAssets'), { ...v, createdBy: who(), createdAt: serverTimestamp() });
+        renderAssets();
+      } catch (err) {
+        msg.textContent = err.message.match(/اسم|أكبر|العمر|تاريخ|أقل/) ? err.message : 'مش قادر أحفظ الأصل دلوقتي';
+      }
+    };
+  }
+
+
+  // ===== إدارة الشركة =====
+  async function renderTeam() {
+    viewEl.innerHTML = '<p class="muted">جاري التحميل...</p>';
+    const us = (await getDocs(collection(db, 'users'))).docs.map(d => ({ id: d.id, ...d.data() }));
+    const isMe = (u) => u.id === auth.currentUser?.uid;
+    viewEl.innerHTML = `
+      <p class="muted">الموظفين بيتسجلوا كحسابات دخول من Firebase Console (Authentication)، وبعدين تتضاف هنا بالصلاحية. الشاشة دي بتعدل الصلاحية والتفعيل بس.</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>الإيميل</th><th>الصلاحية</th><th>الحالة</th><th></th></tr></thead>
+        <tbody>${us.map(u => `<tr>
+          <td>${u.email || u.id}</td>
+          <td><select data-role="${u.id}" ${isMe(u) ? 'disabled' : ''}><option value="admin" ${u.role === 'admin' ? 'selected' : ''}>أدمن</option><option value="staff" ${u.role !== 'admin' ? 'selected' : ''}>موظف</option></select></td>
+          <td>${u.active ? 'مفعّل' : 'موقوف'}</td>
+          <td>${isMe(u) ? '—' : `<button class="btn-small ghost" data-toggle="${u.id}" data-on="${u.active ? 1 : 0}">${u.active ? 'إيقاف' : 'تفعيل'}</button>`}</td>
+        </tr>`).join('')}</tbody></table></div>
+      <p class="muted" id="tm-msg"></p>`;
+    viewEl.querySelectorAll('[data-role]').forEach(el => el.onchange = async () => {
+      try { await updateDoc(doc(db, 'users', el.dataset.role), { role: el.value, updatedAt: serverTimestamp() }); renderTeam(); }
+      catch (e) { document.getElementById('tm-msg').textContent = 'مش قادر أغيّر الصلاحية'; }
+    });
+    viewEl.querySelectorAll('[data-toggle]').forEach(el => el.onclick = async () => {
+      try { await updateDoc(doc(db, 'users', el.dataset.toggle), { active: el.dataset.on !== '1', updatedAt: serverTimestamp() }); renderTeam(); }
+      catch (e) { document.getElementById('tm-msg').textContent = 'مش قادر أغيّر الحالة'; }
+    });
+  }
+
+  // قائمة بسيطة بإضافة: بتتستخدم للفروع والمناديب والشركاء
+  async function renderSimpleList({ collName, title, fields, validate, columns, extra }) {
+    viewEl.innerHTML = '<p class="muted">جاري التحميل...</p>';
+    const rows = (await getDocs(collection(db, collName))).docs.map(d => ({ id: d.id, ...d.data() }));
+    viewEl.innerHTML = `
+      <h2 style="margin:0 0 12px">${title} — جديد</h2>
+      <form class="card-form" novalidate><div class="grid">
+        ${fields.map(f => `<label>${f.label}<input id="sl-${f.key}" type="${f.type || 'text'}" ${f.step ? `step="${f.step}"` : ''}></label>`).join('')}
+      </div>
+      <div class="actions"><button class="btn-primary" id="sl-save" type="button">حفظ</button><small id="sl-msg" class="muted"></small></div></form>
+      <h3 class="sec">القائمة</h3>
+      <div class="table-wrap"><table>
+        <thead><tr>${columns.map(c => `<th>${c.label}</th>`).join('')}</tr></thead>
+        <tbody>${rows.length ? rows.map(r => `<tr>${columns.map(c => `<td>${c.get(r)}</td>`).join('')}</tr>`).join('')
+          : `<tr><td colspan="${columns.length}" class="muted">مفيش بيانات</td></tr>`}</tbody></table></div>
+      ${extra ? extra(rows) : ''}`;
+    document.getElementById('sl-save').onclick = async () => {
+      const msg = document.getElementById('sl-msg');
+      const raw = {};
+      fields.forEach(f => raw[f.key] = document.getElementById('sl-' + f.key).value);
+      try {
+        const data = validate(raw, rows);
+        await addDoc(collection(db, collName), { ...data, createdBy: who(), createdAt: serverTimestamp() });
+        renderSimpleList(arguments[0]);
+      } catch (err) {
+        msg.textContent = err.message.match(/اكتب|غير|من 0|هيتعدى|أكبر|مفيش|الرقم|العمولة|النسبة/) ? err.message : 'مش قادر أحفظ دلوقتي';
+      }
+    };
+  }
+
+  const renderBranches = () => renderSimpleList({
+    collName: 'branches', title: 'فرع',
+    fields: [{ key: 'name', label: 'اسم الفرع' }, { key: 'address', label: 'العنوان' }],
+    validate: (r) => validateBranch(r),
+    columns: [{ label: 'الفرع', get: r => r.name }, { label: 'العنوان', get: r => r.address || '—' }],
+  });
+  const renderReps = () => renderSimpleList({
+    collName: 'reps', title: 'مندوب',
+    fields: [{ key: 'name', label: 'الاسم' }, { key: 'phone', label: 'الموبايل', type: 'tel' }, { key: 'commissionPct', label: 'العمولة %', type: 'number', step: '0.01' }],
+    validate: (r) => validateRep({ name: r.name, phone: r.phone, commissionPct: Number(r.commissionPct || 0) }),
+    columns: [{ label: 'المندوب', get: r => r.name }, { label: 'الموبايل', get: r => r.phone }, { label: 'العمولة', get: r => (r.commissionBps || 0) / 100 + '%' }],
+  });
+  const renderPartners = () => renderSimpleList({
+    collName: 'partners', title: 'شريك',
+    fields: [{ key: 'name', label: 'الاسم' }, { key: 'sharePct', label: 'نسبة الحصة %', type: 'number', step: '0.01' }],
+    validate: (r, rows) => validatePartner({ name: r.name, sharePct: Number(r.sharePct) }, rows),
+    columns: [{ label: 'الشريك', get: r => r.name }, { label: 'الحصة', get: r => (r.shareBps || 0) / 100 + '%' }],
+    extra: (rows) => rows.length ? `<p class="muted">إجمالي الحصص: ${(rows.reduce((s, r) => s + (r.shareBps || 0), 0)) / 100}%</p>` : '',
+  });
+
+
+  // ===== التقارير =====
+  async function renderReportsPeriod() {
+    viewEl.innerHTML = '<p class="muted">جاري التحميل...</p>';
+    const get = async (n) => (await getDocs(collection(db, n))).docs.map(d => ({ id: d.id, ...d.data() }));
+    const [contracts, payments, purchases, expenses] = await Promise.all(['contracts','payments','purchases','expenses'].map(get));
+    const first = todayStr().slice(0, 8) + '01';
+    viewEl.innerHTML = `
+      <div class="toolbar">
+        <label>من <input id="rp-from" type="date" value="${first}"></label>
+        <label>إلى <input id="rp-to" type="date" value="${todayStr()}"></label>
+        <button class="btn-primary" id="rp-run" type="button">عرض</button>
+        <button class="btn-small ghost" id="rp-csv" type="button">تصدير CSV</button>
+        <button class="btn-small ghost" id="rp-pdf" type="button">طباعة / PDF</button>
+      </div>
+      <div id="rp-out"></div>`;
+    let last = null;
+    const run = () => {
+      const from = document.getElementById('rp-from').value, to = document.getElementById('rp-to').value;
+      if (!from || !to || from > to) { document.getElementById('rp-out').innerHTML = '<p class="muted">اختار فترة صحيحة</p>'; return; }
+      last = periodReport({ contracts, payments, purchases, expenses }, from, to);
+      document.getElementById('rp-out').innerHTML = `<div class="kpis">
+        <div class="kpi"><span>عدد العقود</span><b>${last.salesCount}</b></div>
+        <div class="kpi"><span>قيمة المبيعات</span><b>${fmt(last.salesValue)} ج.م</b></div>
+        <div class="kpi"><span>الفوائد</span><b>${fmt(last.interest)} ج.م</b></div>
+        <div class="kpi"><span>المحصّل</span><b>${fmt(last.collected)} ج.م</b></div>
+        <div class="kpi"><span>المشتريات</span><b>${fmt(last.purchases)} ج.م</b></div>
+        <div class="kpi"><span>المصروفات</span><b>${fmt(last.expenses)} ج.م</b></div></div>`;
+    };
+    document.getElementById('rp-run').onclick = run;
+    document.getElementById('rp-pdf').onclick = () => { if (!last) run(); window.print(); };
+    document.getElementById('rp-csv').onclick = () => {
+      if (!last) run();
+      const csv = toCSV([last], [
+        { label: 'من', get: r => r.from }, { label: 'إلى', get: r => r.to },
+        { label: 'عدد العقود', get: r => r.salesCount }, { label: 'قيمة المبيعات', get: r => fmt(r.salesValue) },
+        { label: 'الفوائد', get: r => fmt(r.interest) }, { label: 'المحصّل', get: r => fmt(r.collected) },
+        { label: 'المشتريات', get: r => fmt(r.purchases) }, { label: 'المصروفات', get: r => fmt(r.expenses) },
+      ]);
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+      a.download = `sky-report-${last.from}-${last.to}.csv`;
+      a.click();
+    };
+    run();
+  }
+
+  // ===== الإعدادات =====
+  async function renderSettings() {
+    viewEl.innerHTML = '<p class="muted">جاري التحميل...</p>';
+    const snap = await getDoc(doc(db, 'settings', 'main'));
+    const cfg = snap.exists() ? snap.data() : {};
+    viewEl.innerHTML = `
+      <h2 style="margin:0 0 12px">إعدادات الشركة</h2>
+      <form class="card-form" novalidate><div class="grid">
+        <label>اسم الشركة<input id="st-company" value="${cfg.companyName || ''}"></label>
+        <label>التليفون<input id="st-phone" value="${cfg.phone || ''}"></label>
+        <label>العنوان<input id="st-address" value="${cfg.address || ''}"></label>
+        <label>قالب رسالة التذكير<textarea id="st-template" rows="3">${cfg.reminderTemplate || 'مرحباً {الاسم}، قسطك {المبلغ} بتاريخ {التاريخ}. — {الشركة}'}</textarea></label>
+      </div>
+      <p class="muted">المتغيرات المتاحة: {الاسم} {المبلغ} {التاريخ} {الشركة}</p>
+      <div class="actions"><button class="btn-primary" id="st-save" type="button">حفظ الإعدادات</button><small id="st-msg" class="muted"></small></div>
+      </form>`;
+    document.getElementById('st-save').onclick = async () => {
+      const msg = document.getElementById('st-msg');
+      try {
+        const template = validateTemplate(document.getElementById('st-template').value);
+        await setDoc(doc(db, 'settings', 'main'), {
+          companyName: document.getElementById('st-company').value.trim(),
+          phone: document.getElementById('st-phone').value.trim(),
+          address: document.getElementById('st-address').value.trim(),
+          reminderTemplate: template, updatedBy: who(), updatedAt: serverTimestamp(),
+        }, { merge: true });
+        msg.textContent = 'تم الحفظ ✓';
+      } catch (err) {
+        msg.textContent = err.message.includes('متغيرات') || err.message.includes('اكتب') ? err.message : 'مش قادر أحفظ الإعدادات دلوقتي';
+      }
+    };
+  }
+
+
+  // ===== تذكيرات واتساب =====
+  async function renderWhatsAppReminders() {
+    viewEl.innerHTML = '<p class="muted">جاري التحميل...</p>';
+    const [cs, is, cl, cfgSnap] = await Promise.all([
+      getDocs(collection(db, 'contracts')), getDocs(collection(db, 'installments')), getDocs(collection(db, 'clients')), getDoc(doc(db, 'settings', 'main'))]);
+    const contracts = new Map(cs.docs.map(d => [d.id, { id: d.id, ...d.data() }]));
+    const clients = new Map(cl.docs.map(d => [d.id, d.data()]));
+    const cfg = cfgSnap.exists() ? cfgSnap.data() : {};
+    const template = cfg.reminderTemplate || 'مرحباً {الاسم}، قسطك {المبلغ} بتاريخ {التاريخ}. — {الشركة}';
+    const today = todayStr();
+    const due = is.docs.map(d => ({ id: d.id, ...d.data() }))
+      .map(i => ({ i, c: contracts.get(i.contractId) || {}, st: installmentStatus(i, (contracts.get(i.contractId) || {}).terms || {}, today) }))
+      .filter(x => x.st.status === 'overdue' || x.st.status === 'today')
+      .sort((a, b) => a.i.dueDate.localeCompare(b.i.dueDate));
+    viewEl.innerHTML = `
+      <p class="muted">الأقساط المستحقة اليوم أو المتأخرة. الرسالة بتتفتح في واتساب وإنت بتبعتها بنفسك.</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>العميل</th><th>الموبايل</th><th>المستحق</th><th>التاريخ</th><th></th></tr></thead>
+        <tbody>${due.length ? due.map(({ i, c, st }) => {
+          const phone = clients.get(c.clientId)?.phone || '';
+          const msg = renderTemplate(template, { 'الاسم': c.customerName || '', 'المبلغ': fmt(st.totalDue) + ' ج.م', 'التاريخ': i.dueDate, 'الشركة': cfg.companyName || 'SKY' });
+          let link = '';
+          try { link = whatsAppLink(phone, msg); } catch (e) { link = ''; }
+          return `<tr><td>${c.customerName || '—'}</td><td>${phone || 'مفيش رقم'}</td><td>${fmt(st.totalDue)}</td><td>${i.dueDate}</td>
+            <td>${link ? `<a class="btn-small" href="${link}" target="_blank" rel="noopener">واتساب</a>` : '—'}</td></tr>`;
+        }).join('') : '<tr><td colspan="5" class="muted">مفيش أقساط مستحقة</td></tr>'}</tbody></table></div>`;
+  }
+
+
+  // ===== مطابقة وتسويات وإيقاف المخزون =====
+  async function renderReconcile() {
+    viewEl.innerHTML = '<p class="muted">جاري الحساب...</p>';
+    const st = await loadStock();
+    const mm = reconcileSerials(st);
+    viewEl.innerHTML = mm.length ? `
+      <p class="muted">الفروق بين الدفاتر والسيريالات الموجودة فعلاً. ده بيوضح بس، والتصحيح بيتم بجرد أو تسوية.</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>الصنف</th><th>المخزن</th><th>حسب الدفاتر</th><th>الموجود فعلاً</th><th>الفرق</th></tr></thead>
+        <tbody>${mm.map(m => `<tr><td>${m.product}</td><td>${m.warehouse}</td><td>${m.book}</td><td>${m.physical}</td><td><b>${m.diff > 0 ? '+' : ''}${m.diff}</b></td></tr>`).join('')}</tbody></table></div>`
+      : '<div class="empty">كل الأرصدة متطابقة ✓</div>';
+  }
+
+  async function renderAdjustments() {
+    viewEl.innerHTML = '<p class="muted">جاري التحميل...</p>';
+    const st = await loadStock();
+    const adj = st.movements.filter(m => m.type === 'adjust').sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+    const pname = (id) => st.products.find(p => p.id === id)?.name || id;
+    const wname = (id) => st.warehouses.find(w => w.id === id)?.name || id;
+    viewEl.innerHTML = `
+      <p class="muted">التسويات بتتسجل من شاشة جرد المخزون، ومفيش تعديل ولا حذف لها.</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>التاريخ</th><th>الصنف</th><th>المخزن</th><th>الفرق</th></tr></thead>
+        <tbody>${adj.length ? adj.map(m => `<tr><td>${m.date || '—'}</td><td>${pname(m.productId)}</td><td>${wname(m.warehouseId)}</td><td>${m.qty > 0 ? '+' : ''}${m.qty}</td></tr>`).join('')
+          : '<tr><td colspan="4" class="muted">مفيش تسويات</td></tr>'}</tbody></table></div>`;
+  }
+
+  async function renderFreeze() {
+    viewEl.innerHTML = '<p class="muted">جاري التحميل...</p>';
+    const snap = await getDoc(doc(db, 'settings', 'main'));
+    const frozen = !!(snap.exists() && snap.data().stockFrozen);
+    viewEl.innerHTML = `
+      <h2 style="margin:0 0 12px">إيقاف حركات المخزون</h2>
+      <p class="muted">لما الحركات تتوقف، مفيش صرف ولا شراء ولا تحويل. الجرد بيفضل مسموح.</p>
+      <div class="kpis"><div class="kpi"><span>الحالة</span><b>${frozen ? 'متوقفة' : 'شغالة'}</b></div></div>
+      <div class="actions"><button class="btn-primary" id="fz-toggle" type="button">${frozen ? 'تشغيل الحركات' : 'إيقاف الحركات'}</button><small id="fz-msg" class="muted"></small></div>`;
+    document.getElementById('fz-toggle').onclick = async () => {
+      try {
+        await setDoc(doc(db, 'settings', 'main'), { stockFrozen: !frozen, updatedBy: who(), updatedAt: serverTimestamp() }, { merge: true });
+        renderFreeze();
+      } catch (err) { document.getElementById('fz-msg').textContent = 'مش قادر أغيّر الحالة'; }
+    };
+  }
+
+
+  // ===== الفترات والمطابقة المحاسبية والإعدادات =====
+  async function renderPeriods() {
+    viewEl.innerHTML = '<p class="muted">جاري التحميل...</p>';
+    const snap = await getDoc(doc(db, 'settings', 'main'));
+    const lock = snap.exists() ? (snap.data().lockDate || '') : '';
+    viewEl.innerHTML = `
+      <h2 style="margin:0 0 12px">الفترات والإقفال</h2>
+      <p class="muted">القيود اليدوية بتاريخ قبل أو يوم القفل بتترفض. الأدمن بس يقدر يغيّر التاريخ.</p>
+      <div class="kpis"><div class="kpi"><span>مقفول لحد</span><b>${lock || 'مش مقفول'}</b></div></div>
+      <form class="card-form" novalidate style="margin-top:14px"><div class="grid">
+        <label>تاريخ القفل الجديد<input id="pd-lock" type="date" value="${lock}"></label>
+      </div>
+      <div class="actions"><button class="btn-primary" id="pd-save" type="button">حفظ القفل</button><small id="pd-msg" class="muted"></small></div></form>`;
+    document.getElementById('pd-save').onclick = async () => {
+      try {
+        const next = setLockDate(lock, document.getElementById('pd-lock').value);
+        await setDoc(doc(db, 'settings', 'main'), { lockDate: next, updatedBy: who(), updatedAt: serverTimestamp() }, { merge: true });
+        renderPeriods();
+      } catch (err) { document.getElementById('pd-msg').textContent = err.message.match(/غير|لورا/) ? err.message : 'مش قادر أحفظ القفل'; }
+    };
+  }
+
+  async function renderCashReconcile() {
+    viewEl.innerHTML = '<p class="muted">جاري الحساب...</p>';
+    const src = await loadCash();
+    const ledger = cashBalance(src);
+    const entries = await loadAccounting();
+    const tb = trialBalance(entries);
+    const cashAcc = tb.rows.find(r => r.code === '1000').balance;
+    const r = reconcileCash(ledger, cashAcc);
+    viewEl.innerHTML = `
+      <div class="kpis">
+        <div class="kpi"><span>رصيد الخزينة (من الحركات)</span><b>${fmt(ledger)} ج.م</b></div>
+        <div class="kpi"><span>رصيد حساب الخزينة (من القيود)</span><b>${fmt(cashAcc)} ج.م</b></div>
+        <div class="kpi"><span>الحالة</span><b>${r.matched ? 'متطابق ✓' : 'فرق ' + fmt(r.diff) + ' ج.م'}</b></div>
+      </div>
+      <p class="muted" style="margin-top:12px">لو فيه فرق، غالباً سند قبض أو صرف مسجل بدون قيد يدوي.</p>`;
+  }
+
+  async function renderCompanyType() {
+    viewEl.innerHTML = '<p class="muted">جاري التحميل...</p>';
+    const snap = await getDoc(doc(db, 'settings', 'main'));
+    const cur = snap.exists() ? (snap.data().companyType || 'both') : 'both';
+    viewEl.innerHTML = `
+      <h2 style="margin:0 0 12px">نوع الشركة</h2>
+      <form class="card-form" novalidate><div class="grid">
+        <label>النوع<select id="ct-type">${Object.entries(COMPANY_TYPES).map(([k, v]) => `<option value="${k}" ${k === cur ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+      </div>
+      <div class="actions"><button class="btn-primary" id="ct-save" type="button">حفظ</button><small id="ct-msg" class="muted"></small></div></form>`;
+    document.getElementById('ct-save').onclick = async () => {
+      try {
+        await setDoc(doc(db, 'settings', 'main'), { companyType: document.getElementById('ct-type').value, updatedBy: who(), updatedAt: serverTimestamp() }, { merge: true });
+        document.getElementById('ct-msg').textContent = 'تم الحفظ ✓';
+      } catch (err) { document.getElementById('ct-msg').textContent = 'مش قادر أحفظ النوع دلوقتي'; }
+    };
+  }
+
+  // ===== العملاء والضامنين =====
+  async function renderClients() {
+    viewEl.innerHTML = '<p class="muted">جاري التحميل...</p>';
+    const cs = await getDocs(collection(db, 'clients'));
+    const rows = cs.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => a.name.localeCompare(b.name, 'ar'));
+    viewEl.innerHTML = `
+      <div class="toolbar">
+        <input id="cl-search" placeholder="ابحث بالاسم أو الموبايل" style="flex:1;max-width:320px">
+        <button class="btn-primary" id="cl-new" type="button">عميل جديد</button>
+      </div>
+      <div id="cl-form-box"></div>
+      <div class="table-wrap"><table>
+        <thead><tr><th>الاسم</th><th>الموبايل</th><th>الضامن</th><th>العنوان</th></tr></thead>
+        <tbody id="cl-body"></tbody></table></div>`;
+
+    const draw = (q = '') => {
+      const term = q.trim();
+      const list = rows.filter(r => !term || r.name.includes(term) || (r.phone || '').includes(term));
+      document.getElementById('cl-body').innerHTML = list.length ? list.map(r => `<tr>
+          <td>${r.name}</td><td>${r.phone}</td>
+          <td>${r.guarantorName ? `${r.guarantorName} — ${r.guarantorPhone}` : '—'}</td>
+          <td>${r.address || '—'}</td></tr>`).join('')
+        : '<tr><td colspan="4" class="muted">مفيش عملاء</td></tr>';
+    };
+    draw();
+    document.getElementById('cl-search').oninput = (e) => draw(e.target.value);
+    document.getElementById('cl-new').onclick = () => renderClientForm(renderClients);
+  }
+
+  function renderClientForm(onDone) {
+    const box = document.getElementById('cl-form-box');
+    box.innerHTML = `
+      <form class="card-form" id="cl-form" novalidate style="margin-bottom:16px">
+        <div class="grid">
+          <label>الاسم الكامل<input id="c-name"><small class="ferr" id="ce-name"></small></label>
+          <label>الموبايل<input id="c-phone" inputmode="tel"><small class="ferr" id="ce-phone"></small></label>
+          <label>العنوان<input id="c-address"></label>
+          <label>اسم الضامن<input id="c-guarantorName"><small class="ferr" id="ce-guarantorName"></small></label>
+          <label>موبايل الضامن<input id="c-guarantorPhone" inputmode="tel"><small class="ferr" id="ce-guarantorPhone"></small></label>
+          <label>ملاحظات<input id="c-notes"></label>
+        </div>
+        <div class="actions">
+          <button class="btn-primary" id="c-save" type="button">حفظ العميل</button>
+          <button class="btn-small ghost" id="c-cancel" type="button">إلغاء</button>
+          <small id="c-msg" class="muted"></small>
+        </div>
+      </form>`;
+    document.getElementById('c-cancel').onclick = () => { box.innerHTML = ''; };
+    document.getElementById('c-save').onclick = async () => {
+      const v = (k) => document.getElementById('c-' + k).value;
+      const r = validateClient({ name: v('name'), phone: v('phone'), address: v('address'),
+        guarantorName: v('guarantorName'), guarantorPhone: v('guarantorPhone'), notes: v('notes') });
+      document.querySelectorAll('[id^="ce-"]').forEach(e => e.textContent = '');
+      if (!r.ok) { for (const k in r.errors) document.getElementById('ce-' + k).textContent = r.errors[k]; return; }
+      const msg = document.getElementById('c-msg');
+      msg.textContent = 'جاري الحفظ...';
+      try {
+        await addDoc(collection(db, 'clients'), { ...r.client, createdBy: auth.currentUser?.uid || null, createdAt: serverTimestamp() });
+        onDone();
+      } catch (err) {
+        msg.textContent = 'مش قادر أحفظ العميل دلوقتي';
+      }
+    };
+  }
 
   // ===== الأقساط والتحصيل =====
   async function loadAll() {
