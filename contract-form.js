@@ -19,6 +19,7 @@ export function parseContractForm(f) {
   const finePeriod = FREQS.includes(f.finePeriod) ? f.finePeriod : 'monthly';
   const graceDays = f.graceDays === '' || f.graceDays == null ? 0 : Number(f.graceDays);
 
+  if (!f.clientId) errors.clientId = 'اختار العميل من القائمة';
   if (!f.customerName?.trim()) errors.customerName = 'اكتب اسم العميل';
   if (!f.device?.trim()) errors.device = 'اكتب اسم الجهاز';
   if (!(cashPrice > 0)) errors.cashPrice = 'سعر الجهاز لازم يكون أكبر من صفر';
@@ -44,6 +45,7 @@ export function parseContractForm(f) {
     ok: true,
     errors: {},
     contract: {
+      clientId: f.clientId,
       customerName: f.customerName.trim(),
       device: f.device.trim(),
       frequency: f.frequency,

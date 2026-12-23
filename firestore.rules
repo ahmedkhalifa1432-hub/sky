@@ -37,6 +37,75 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // الدفعات: تتسجل بس، مفيش تعديل ولا حذف (سجل مالي)
+    match /payments/{id} {
+      allow read, create: if isActiveUser();
+      allow update, delete: if false;
+    }
+
+    match /products/{id} {
+      allow read, create, update: if isActiveUser();
+      allow delete: if isAdmin();
+    }
+
+    match /warehouses/{id} {
+      allow read, create, update: if isActiveUser();
+      allow delete: if isAdmin();
+    }
+
+    // حركات المخزن: إضافة بس، الرصيد بيتحسب منها
+    match /stockMovements/{id} {
+      allow read, create: if isActiveUser();
+      allow update, delete: if false;
+    }
+
+    // سجل السيريالات: إضافة بس، مفيش تعديل ولا حذف
+    match /serialEvents/{id} {
+      allow read, create: if isActiveUser();
+      allow update, delete: if false;
+    }
+
+    match /suppliers/{id} {
+      allow read, create, update: if isActiveUser();
+      allow delete: if isAdmin();
+    }
+
+    // الفواتير والدفعات: إضافة بس، لو فيه خطأ يتعالج بحركة تصحيح مش بتعديل
+    match /purchases/{id} {
+      allow read, create: if isActiveUser();
+      allow update, delete: if false;
+    }
+    match /supplierPayments/{id} {
+      allow read, create: if isActiveUser();
+      allow update, delete: if false;
+    }
+
+    // السندات والمصروفات: إضافة بس
+    match /vouchers/{id} {
+      allow read, create: if isActiveUser();
+      allow update, delete: if false;
+    }
+    match /expenses/{id} {
+      allow read, create: if isActiveUser();
+      allow update, delete: if false;
+    }
+
+    // المرتجعات: إضافة بس
+    match /salesReturns/{id} {
+      allow read, create: if isActiveUser();
+      allow update, delete: if false;
+    }
+    match /purchaseReturns/{id} {
+      allow read, create: if isActiveUser();
+      allow update, delete: if false;
+    }
+
+    // القيود اليدوية: إضافة بس، والتصحيح بقيد عكسي
+    match /journalEntries/{id} {
+      allow read, create: if isActiveUser();
+      allow update, delete: if false;
+    }
+
     match /clients/{id} {
       allow read, create, update: if isActiveUser();
       allow delete: if isAdmin();

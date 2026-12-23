@@ -1,3 +1,4 @@
+// إعدادات مشروع sky-v2 (مش سر: الأمان في firestore.rules والدخول)
 export const firebaseConfig = {
   apiKey: 'AIzaSyCcrg4v0rfvLJJU7kdm92q0AtNOP78FdZo',
   authDomain: 'sky-v2.firebaseapp.com',

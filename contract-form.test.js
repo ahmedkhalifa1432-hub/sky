@@ -1,7 +1,7 @@
 import assert from 'node:assert';
 import { parseContractForm } from './contract-form.js';
 
-const base = { customerName: 'أحمد', device: 'تلفزيون', cashPrice: '10000', downPayment: '2000', count: '12',
+const base = { clientId: 'cl1', customerName: 'أحمد', device: 'تلفزيون', cashPrice: '10000', downPayment: '2000', count: '12',
   frequency: 'monthly', startDate: '2027-01-23', interestType: 'percent', interestValue: '35', graceDays: '3',
   fineType: 'percent', fineValue: '5', finePeriod: 'monthly' };
 
@@ -31,5 +31,9 @@ assert.ok(r.errors.graceDays, 'السماح لازم يكون أيام صحيح�
 
 r = parseContractForm({ ...base, frequency: 'hourly' });
 assert.ok(r.errors.frequency, 'تكرار غير معروف يترفض');
+
+r = parseContractForm({ ...base, clientId: '' });
+assert.ok(r.errors.clientId, 'لازم يختار عميل من القائمة');
+assert.strictEqual(parseContractForm(base).contract.clientId, 'cl1');
 
 console.log('✓ فورم العقد: حساب صحيح للنسبة والمبلغ والبدون فائدة، والتحقق من كل الحقول');
