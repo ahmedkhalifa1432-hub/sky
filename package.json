@@ -1,0 +1,1 @@
+{ "name": "sky", "private": true, "type": "module", "scripts": { "test": "node calc.test.js && node auth-validate.test.js && node nav.test.js && node contract-form.test.js && node installments.test.js && node schedule-edit.test.js && node contract-summary.test.js && node contract-edit.test.js" } }

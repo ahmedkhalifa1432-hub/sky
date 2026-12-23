@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SKY | تسجيل الدخول</title>
+<style>
+  :root { --bg:#0b1220; --card:#111a2c; --line:#23304a; --text:#e6edf8; --muted:#8b98b2; --accent:#0ea5e9; --accent2:#0284c7; --err:#f87171; }
+  body.light { --bg:#f4f7fb; --card:#ffffff; --line:#dbe3ef; --text:#0f172a; --muted:#64748b; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { font-family: system-ui, "Segoe UI", Tahoma, sans-serif; background: var(--bg); color: var(--text); display: flex; align-items: center; justify-content: center; padding: 24px; transition: background .2s; }
+  .top { position: fixed; top: 16px; inset-inline-start: 16px; display: flex; gap: 8px; }
+  .btn-ghost { background: var(--card); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; cursor: pointer; font: inherit; font-size: 14px; }
+  .card { width: 100%; max-width: 420px; background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 32px 28px; box-shadow: 0 20px 50px rgba(0,0,0,.18); }
+  .brand { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
+  .logo { width: 44px; height: 44px; border-radius: 12px; background: linear-gradient(135deg, var(--accent), var(--accent2)); display: grid; place-items: center; color: #fff; font-weight: 800; font-size: 18px; }
+  .brand b { font-size: 20px; letter-spacing: .5px; }
+  h1 { font-size: 22px; margin: 0 0 6px; }
+  .sub { color: var(--muted); font-size: 14px; margin: 0 0 24px; }
+  label { display: block; font-size: 13px; font-weight: 600; margin: 14px 0 6px; }
+  input[type=email], input[type=password], input[type=text] { width: 100%; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: transparent; color: var(--text); font: inherit; font-size: 15px; direction: ltr; text-align: start; }
+  input:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: transparent; }
+  .field-err { color: var(--err); font-size: 12px; margin-top: 6px; min-height: 16px; }
+  .row { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; font-size: 13px; }
+  .row a { color: var(--accent); text-decoration: none; }
+  .check { display: flex; align-items: center; gap: 8px; color: var(--muted); }
+  .submit { width: 100%; margin-top: 20px; padding: 13px; border: 0; border-radius: 12px; background: var(--accent); color: #fff; font: inherit; font-weight: 700; font-size: 16px; cursor: pointer; }
+  .submit:disabled { opacity: .6; cursor: default; }
+  .alert { margin-top: 14px; padding: 10px 12px; border-radius: 10px; font-size: 13px; display: none; }
+  .alert.error { display: block; background: rgba(248,113,113,.12); color: var(--err); }
+  .alert.ok { display: block; background: rgba(34,197,94,.12); color: #22c55e; }
+  .footer { margin-top: 22px; text-align: center; color: var(--muted); font-size: 12px; }
+</style>
+</head>
+<body>
+<div class="top">
+  <button class="btn-ghost" id="theme" type="button">🌓</button>
+</div>
+
+<main class="card">
+  <div class="brand"><div class="logo">S</div><b>SKY</b></div>
+  <h1>تسجيل الدخول</h1>
+  <p class="sub">ادخل بياناتك للمتابعة.</p>
+
+  <form id="login-form" novalidate>
+    <label for="email">البريد الإلكتروني</label>
+    <input id="email" type="email" autocomplete="username" placeholder="name@company.com">
+    <div class="field-err" id="email-err"></div>
+
+    <label for="password">كلمة المرور</label>
+    <input id="password" type="password" autocomplete="current-password">
+    <div class="field-err" id="password-err"></div>
+
+    <div class="row">
+      <label class="check"><input type="checkbox" id="remember"> تذكرني</label>
+      <a href="#" id="forgot">نسيت كلمة المرور؟</a>
+    </div>
+
+    <button class="submit" id="submit" type="submit">دخول</button>
+    <div class="alert" id="alert" role="status"></div>
+  </form>
+
+  <div class="footer">SKY — نظام إدارة الأقساط</div>
+</main>
+
+<script type="module">
+  import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+  import { getAuth, signInWithEmailAndPassword, sendPasswordResetEmail, setPersistence, browserLocalPersistence, browserSessionPersistence } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
+  import { firebaseConfig } from './firebase-config.js';
+  import { validateLogin } from './auth-validate.js';
+
+  const app = initializeApp(firebaseConfig);
+  const auth = getAuth(app);
+
+  const $ = (id) => document.getElementById(id);
+  const AUTH_ERR = {
+    'auth/invalid-credential': 'البريد أو كلمة المرور غير صحيحة',
+    'auth/wrong-password': 'البريد أو كلمة المرور غير صحيحة',
+    'auth/user-not-found': 'البريد أو كلمة المرور غير صحيحة',
+    'auth/invalid-email': 'البريد الإلكتروني غير صحيح',
+    'auth/too-many-requests': 'محاولات كتير، استنى شوية وجرّب تاني',
+    'auth/network-request-failed': 'مشكلة في الاتصال بالإنترنت',
+    'auth/user-disabled': 'الحساب ده موقوف، كلم الإدارة',
+  };
+
+  const showAlert = (type, msg) => { const a = $('alert'); a.className = 'alert ' + type; a.textContent = msg; };
+  const clearErrors = () => { ['email','password'].forEach(k => $(k + '-err').textContent = ''); };
+
+  $('theme').onclick = () => document.body.classList.toggle('light');
+
+  $('login-form').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    clearErrors(); $('alert').className = 'alert';
+    const v = validateLogin({ email: $('email').value, password: $('password').value });
+    if (!v.ok) {
+      for (const k in v.errors) $(k + '-err').textContent = v.errors[k];
+      return;
+    }
+    const btn = $('submit'); btn.disabled = true; btn.textContent = 'جاري الدخول...';
+    try {
+      await setPersistence(auth, $('remember').checked ? browserLocalPersistence : browserSessionPersistence);
+      await signInWithEmailAndPassword(auth, v.email, $('password').value);
+      window.location.href = './app.html';
+    } catch (err) {
+      showAlert('error', AUTH_ERR[err.code] || 'حصل خطأ غير متوقع، جرّب تاني');
+    } finally {
+      btn.disabled = false; btn.textContent = 'دخول';
+    }
+  });
+
+  $('forgot').addEventListener('click', async (ev) => {
+    ev.preventDefault();
+    const email = $('email').value.trim();
+    const err = validateLogin({ email, password: 'placeholder' }).errors.email;
+    if (err) { $('email-err').textContent = 'اكتب بريدك الإلكتروني الأول عشان نبعتلك رابط إعادة التعيين'; return; }
+    try {
+      await sendPasswordResetEmail(auth, email);
+      showAlert('ok', 'لو البريد مسجل عندنا، هيوصلك رابط إعادة التعيين');
+    } catch (err) {
+      showAlert('error', 'حصل خطأ، جرّب تاني بعد شوية');
+    }
+  });
+</script>
+</body>
+</html>
