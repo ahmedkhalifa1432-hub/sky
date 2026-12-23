@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>SKY</title>
 <style>
   :root { --bg:#0b1220; --panel:#111a2c; --line:#23304a; --text:#e6edf8; --muted:#8b98b2; --accent:#0ea5e9; --err:#f87171; }
@@ -96,6 +96,58 @@
   .nav-btn .ico { transition: transform .2s ease, background-color .25s ease, color .25s ease; }
   .nav-btn:hover .ico { transform: scale(1.08); }
   .nav-btn.active { box-shadow: inset 3px 0 0 var(--accent); }
+
+  /* ===== الموبايل والتابلت ===== */
+  .mtop, .scrim, .menu-btn { display:none; }
+  html { -webkit-text-size-adjust:100%; }
+  body { min-height:100vh; min-height:100dvh; }
+  input, select, textarea, button { font-size:16px; }
+  .kpi b, .dval { overflow-wrap:anywhere; }
+
+  @media (max-width: 860px) {
+    body { flex-direction:column; }
+    .mtop { display:flex; align-items:center; gap:12px; position:sticky; top:0; z-index:30; padding:10px 14px; background:var(--panel); border-bottom:1px solid var(--line); padding-top:calc(10px + env(safe-area-inset-top)); }
+    .menu-btn { display:grid; place-items:center; width:42px; height:42px; border-radius:12px; border:1px solid var(--line); background:var(--bg); color:var(--text); cursor:pointer; font-size:20px; }
+    .mtop-title { font-size:18px; }
+    aside {
+      display:flex; position:fixed; top:0; bottom:0; inset-inline-end:0; width:min(84vw,300px); z-index:50;
+      transform:translateX(100%); transition: transform .3s ease; overflow-y:auto;
+      padding-top:calc(20px + env(safe-area-inset-top)); padding-bottom:calc(20px + env(safe-area-inset-bottom));
+      box-shadow: -10px 0 30px rgba(0,0,0,.3);
+    }
+    body.menu-open aside { transform:none; }
+    .scrim { display:block; position:fixed; inset:0; background:rgba(0,0,0,.45); opacity:0; pointer-events:none; transition: opacity .3s ease; z-index:40; }
+    body.menu-open .scrim { opacity:1; pointer-events:auto; }
+    main { padding:14px; width:100%; }
+    h2 { font-size:18px; }
+    .page-head { padding:14px; flex-direction:column; }
+    .toolbar { flex-direction:column; align-items:stretch; }
+    .toolbar input, .toolbar select { max-width:none !important; width:100%; }
+    .actions { flex-direction:column; align-items:stretch; }
+    .actions button, .btn-primary, .btn-small { width:100%; text-align:center; }
+    .grid { grid-template-columns:minmax(0,1fr); }
+    .card-form { padding:14px; }
+    .hero { padding:16px; }
+    .hero-t { font-size:20px; }
+    .hero-actions { width:100%; }
+    .hero-actions button { flex:1 1 auto; }
+    .dgrid4, .dgrid2 { grid-template-columns:minmax(0,1fr); }
+    .dstats { grid-template-columns:repeat(3,minmax(0,1fr)); }
+    .dstats > div { padding:8px; }
+    .dstats b { font-size:13px; }
+    .dval { font-size:20px; }
+    .table-wrap { -webkit-overflow-scrolling:touch; }
+    table { font-size:13px; }
+    th, td { padding:8px 10px; }
+    .manual-head { flex-direction:column; align-items:stretch; }
+    .mrow { grid-template-columns:30px minmax(0,1fr) minmax(0,1fr); }
+    .mrow .muted { grid-column: 1 / -1; }
+    .kpis { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .kpi b { font-size:16px; }
+  }
+  @media (max-width: 380px) {
+    .kpis, .dstats { grid-template-columns:minmax(0,1fr); }
+  }
   .logout { margin-top:auto; }
 
   /* عناصر الشاشات */
@@ -157,6 +209,11 @@
 </style>
 </head>
 <body>
+<header class="mtop" id="mtop">
+  <button class="menu-btn" id="menu-btn" type="button" aria-label="القائمة">☰</button>
+  <b class="mtop-title" id="mtop-title">SKY</b>
+</header>
+<div class="scrim" id="scrim"></div>
 <aside>
   <div class="brand">SKY</div>
   <nav id="nav"></nav>
@@ -221,6 +278,12 @@
     'settings': '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>'
   };
   const iconBox = (k) => `<span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONS[k] || ''}</svg></span>`;
+
+  const menuBtn = document.getElementById('menu-btn');
+  const scrim = document.getElementById('scrim');
+  const setMenu = (open) => document.body.classList.toggle('menu-open', open);
+  if (menuBtn) menuBtn.onclick = () => setMenu(!document.body.classList.contains('menu-open'));
+  if (scrim) scrim.onclick = () => setMenu(false);
   const navEl = document.getElementById('nav');
   const titleEl = document.getElementById('title');
   const viewEl = document.getElementById('view');
@@ -228,6 +291,8 @@
   // أقسام مبدئية: هتتبدل بشاشاتها الحقيقية مرحلة مرحلة
   function render(key) {
     titleEl.textContent = findLabel(key) || 'SKY';
+    const mt = document.getElementById('mtop-title'); if (mt) mt.textContent = findLabel(key) || 'SKY';
+    document.body.classList.remove('menu-open');
     const head = titleEl.parentElement;
     if (key === 'dashboard') renderDashboard();
     else if (key === 'customers.list') renderClients();
