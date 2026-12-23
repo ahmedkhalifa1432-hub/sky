@@ -1,7 +1,8 @@
-// ضع إعدادات مشروع Firebase الجديد هنا (من Project settings)
 export const firebaseConfig = {
-  apiKey: 'REPLACE_ME',
-  authDomain: 'REPLACE_ME.firebaseapp.com',
-  projectId: 'REPLACE_ME',
-  appId: 'REPLACE_ME',
+  apiKey: 'AIzaSyCcrg4v0rfvLJJU7kdm92q0AtNOP78FdZo',
+  authDomain: 'sky-v2.firebaseapp.com',
+  projectId: 'sky-v2',
+  storageBucket: 'sky-v2.firebasestorage.app',
+  messagingSenderId: '751245105706',
+  appId: '1:751245105706:web:7af9b741590b3f1aa30153',
 };
