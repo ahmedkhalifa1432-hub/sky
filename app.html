@@ -13,6 +13,9 @@
   .brand { font-weight:800; font-size:20px; padding:4px 10px 16px; }
   main { flex:1; padding:28px; min-width:0; }
   h1 { margin:0 0 8px; font-size:22px; }
+  .page-head { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; background:var(--panel); border:1px solid var(--line); border-radius:18px; padding:20px 22px; margin-bottom:16px; }
+  .page-head h2 { margin:0 0 4px; font-size:22px; }
+  .page-head p { margin:0; color:var(--muted); font-size:13px; }
   h2 { font-size:20px; margin:0 0 12px; }
   h3.sec { margin:18px 0 10px; font-size:16px; }
   .muted { color:var(--muted); font-size:13px; }
@@ -38,6 +41,11 @@
   .nav-btn.child.active { color:var(--accent); background:rgba(14,165,233,.12); font-weight:700; animation: pop .3s ease; }
   .nav-btn.child.active::before { background:var(--accent); }
   @keyframes pop { from { transform:translateX(-4px); opacity:.6; } to { transform:none; opacity:1; } }
+  .lbl { display:flex; align-items:center; gap:10px; min-width:0; }
+  .ico { width:30px; height:30px; border-radius:9px; display:grid; place-items:center; background:rgba(14,165,233,.12); color:var(--accent); flex-shrink:0; transition: background-color .25s ease, color .25s ease; }
+  .ico svg { width:16px; height:16px; }
+  .nav-btn.active .ico, .nav-btn.group.expanded .ico { background:var(--accent); color:#fff; }
+  .nav-btn.child .ico { display:none; }
   .logout { margin-top:auto; }
 
   /* عناصر الشاشات */
@@ -148,6 +156,21 @@
     viewEl.innerHTML = `<div class="empty">حصل خطأ في تحميل الشاشة: ${msg}<br><small>لو الخطأ فيه permission، اتأكد إن قواعد Firestore اتنشرت.</small></div>`;
     console.error(e.reason);
   });
+  const ICONS = {
+    'dashboard': '<path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/>',
+    'customers': '<circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M16 4a4 4 0 010 8M22 21c0-3-2-5-5-5.5"/>',
+    'sales': '<path d="M6 2h9l4 4v16H6z"/><path d="M9 12h7M9 16h7"/>',
+    'purchases': '<circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l3 12h11l2-8H7"/>',
+    'products': '<path d="M12 2l9 5v10l-9 5-9-5V7z"/><path d="M3 7l9 5 9-5M12 12v10"/>',
+    'stock': '<path d="M3 10l9-6 9 6v11H3z"/><path d="M8 21v-6h8v6"/>',
+    'finance': '<rect x="2" y="6" width="20" height="13" rx="2"/><path d="M2 10h20M16 15h2"/>',
+    'accounting': '<rect x="5" y="2" width="14" height="20" rx="2"/><path d="M8 6h8M8 11h2M14 11h2M8 15h2M14 15h2"/>',
+    'fixedAssets': '<path d="M3 21V9l9-6 9 6v12"/><path d="M9 21v-6h6v6"/>',
+    'reports': '<path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/>',
+    'company': '<circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M19 8v6M16 11h6"/>',
+    'settings': '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>'
+  };
+  const iconBox = (k) => `<span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONS[k] || ''}</svg></span>`;
   const navEl = document.getElementById('nav');
   const titleEl = document.getElementById('title');
   const viewEl = document.getElementById('view');
@@ -155,6 +178,7 @@
   // أقسام مبدئية: هتتبدل بشاشاتها الحقيقية مرحلة مرحلة
   function render(key) {
     titleEl.textContent = findLabel(key) || 'SKY';
+    const head = titleEl.parentElement;
     if (key === 'dashboard') renderDashboard();
     else if (key === 'customers.list') renderClients();
     else if (key === 'products.items') renderProducts();
@@ -1671,12 +1695,13 @@
   NAV.forEach(g => {
     if (!g.children) {
       const b = btn(g.key, g.label, 'nav-btn');
+      b.innerHTML = `<span class="lbl">${iconBox(g.icon)}<span>${g.label}</span></span>`;
       b.onclick = () => render(g.key);
       navEl.appendChild(b);
       return;
     }
     const head = btn(g.key, g.label, 'nav-btn group');
-    head.innerHTML = `<span>${g.label}</span><span class="chev">▾</span>`;
+    head.innerHTML = `<span class="lbl">${iconBox(g.icon)}<span>${g.label}</span></span><span class="chev">▾</span>`;
     const wrap = document.createElement('div');
     wrap.className = 'sub-wrap';
     const sub = document.createElement('div');
