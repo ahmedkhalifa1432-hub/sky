@@ -106,6 +106,30 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    match /fixedAssets/{id} {
+      allow read, create, update: if isActiveUser();
+      allow delete: if isAdmin();
+    }
+
+    match /branches/{id} {
+      allow read, create, update: if isActiveUser();
+      allow delete: if isAdmin();
+    }
+    match /reps/{id} {
+      allow read, create, update: if isActiveUser();
+      allow delete: if isAdmin();
+    }
+    match /partners/{id} {
+      allow read: if isActiveUser();
+      allow create, update, delete: if isAdmin();
+    }
+
+    // إعدادات الشركة: الأدمن بس يعدّل
+    match /settings/{id} {
+      allow read: if isActiveUser();
+      allow write: if isAdmin();
+    }
+
     match /clients/{id} {
       allow read, create, update: if isActiveUser();
       allow delete: if isAdmin();

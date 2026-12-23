@@ -41,6 +41,12 @@
     *, *::before, *::after { transition: none !important; animation: none !important; }
   }
   .check { flex-direction:row; align-items:center; gap:8px; }
+  @media print {
+    aside, .toolbar, .actions, .top { display:none !important; }
+    body { display:block; background:#fff; color:#000; }
+    main { padding:0; }
+    .kpi, .table-wrap { border:1px solid #999; }
+  }
   .logout { margin-top:auto; }
   main { flex:1; padding:28px; }
   h1 { margin:0 0 8px; font-size:22px; }
@@ -66,7 +72,7 @@
   import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
   import { getAuth, onAuthStateChanged, signOut } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
   import { firebaseConfig } from './firebase-config.js';
-  import { getFirestore, collection, doc, getDocs, addDoc, writeBatch, updateDoc, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+  import { getFirestore, collection, doc, getDoc, setDoc, getDocs, addDoc, writeBatch, updateDoc, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
   import { NAV, flatItems, findLabel } from './nav.js';
   import { parseContractForm, egp } from './contract-form.js';
   import { installmentStatus, applyPayment } from './installments.js';
@@ -78,6 +84,12 @@
   import { validateProduct, marginOf, UNITS } from './products.js';
   import { validateMovement, balance, transferPair, signedQty, parseSerials, validateSerialIssue, serialState } from './stock.js';
   import { validateSupplier, validatePurchase, validateSupplierPayment, supplierDue } from './purchases.js';
+  import { validateAsset, accumulatedDepreciation } from './fixed-assets.js';
+  import { validateBranch, validateRep, validatePartner, distributeProfit } from './company.js';
+  import { periodReport, toCSV, validateTemplate, renderTemplate } from './reports.js';
+  import { whatsAppLink, assertNotLocked } from './whatsapp.js';
+  import { reconcileSerials, assertStockOpen } from './stock-control.js';
+  import { setLockDate, reconcileCash, COMPANY_TYPES } from './accounting-control.js';
   import { validateVoucher, validateExpense, cashLedger, cashBalance } from './finance.js';
   import { ACCOUNTS, validateEntry, derivedEntries, trialBalance, incomeStatement } from './accounting.js';
   import { validateSalesReturn, validatePurchaseReturn } from './returns.js';
@@ -113,6 +125,21 @@
     else if (key === 'accounting.chart') renderChart();
     else if (key === 'accounting.journal') renderJournal();
     else if (key === 'accounting.reports') renderReports();
+    else if (key === 'fixedAssets.register') renderAssets();
+    else if (key === 'company.team') renderTeam();
+    else if (key === 'company.branches') renderBranches();
+    else if (key === 'company.reps') renderReps();
+    else if (key === 'company.partners') renderPartners();
+    else if (key === 'reports.main') renderReportsPeriod();
+    else if (key === 'reports.exports') renderReportsPeriod();
+    else if (key === 'settings.general') renderSettings();
+    else if (key === 'settings.whatsapp') renderWhatsAppReminders();
+    else if (key === 'stock.reconcile') renderReconcile();
+    else if (key === 'stock.adjustments') renderAdjustments();
+    else if (key === 'stock.freeze') renderFreeze();
+    else if (key === 'accounting.periods') renderPeriods();
+    else if (key === 'accounting.reconcile') renderCashReconcile();
+    else if (key === 'settings.companyType') renderCompanyType();
     else if (key === 'purchases.returns') renderPurchaseReturn();
     else if (key === 'products.categories') renderCategories();
     else if (key === 'sales.invoices') { renderContractForm(); }
@@ -521,6 +548,12 @@
   }
 
 
+
+  async function guardStock(kind = 'movement') {
+    const snap = await getDoc(doc(db, 'settings', 'main'));
+    assertStockOpen(snap.exists() ? snap.data() : {}, kind);
+  }
+
   // ===== المخازن والمخزون =====
   async function loadStock() {
     const [ws, ps, ms] = await Promise.all([
@@ -636,7 +669,7 @@
           validateMovement({ type: 'adjust', qty: diff }, now);
           batch.set(doc(collection(db, 'stockMovements')), { type: 'adjust', productId, warehouseId: fromW, qty: diff, delta: diff, date: today, by: who(), createdAt: serverTimestamp() });
         }
-        await batch.commit();
+        await guardStock(kind === 'count' ? 'count' : 'movement'); await batch.commit();
         msg.textContent = 'تم الحفظ ✓';
         setTimeout(renderWarehouses, 400);
       } catch (err) {
@@ -687,7 +720,7 @@
         const batch = writeBatch(db);
         batch.set(doc(collection(db, 'stockMovements')), { type: 'out', productId, warehouseId, qty, delta: -qty, contractId, date: todayStr(), by: who(), createdAt: serverTimestamp() });
         serials.forEach(sn => batch.set(doc(collection(db, 'serialEvents')), { serial: sn, status: 'sold', warehouseId: null, contractId, productId, at: todayStr(), by: who() }));
-        await batch.commit();
+        await guardStock('movement'); await batch.commit();
         msg.textContent = 'تم الصرف للعقد ✓';
         setTimeout(renderContractIssue, 400);
       } catch (err) {
@@ -821,7 +854,7 @@
         batch.set(pRef, { supplierId, productId, warehouseId, qty, unitCost, total: inv.total, paidNow: inv.paidNow, due: inv.due, date: todayStr(), by: who(), createdAt: serverTimestamp() });
         batch.set(doc(collection(db, 'stockMovements')), { type: 'in', productId, warehouseId, qty, delta: qty, purchaseId: pRef.id, date: todayStr(), by: who(), createdAt: serverTimestamp() });
         serials.forEach(sn => batch.set(doc(collection(db, 'serialEvents')), { serial: sn, status: 'in_stock', warehouseId, productId, purchaseId: pRef.id, at: todayStr(), by: who() }));
-        await batch.commit();
+        await guardStock('movement'); await batch.commit();
         msg.textContent = 'تم حفظ الفاتورة ✓';
         setTimeout(renderPurchaseInvoice, 400);
       } catch (err) {
@@ -991,7 +1024,7 @@
         batch.set(doc(collection(db, 'stockMovements')), { type: 'in', productId, warehouseId, qty, delta: qty, salesReturnId: rRef.id, date: todayStr(), by: who(), createdAt: serverTimestamp() });
         serials.forEach(sn => batch.set(doc(collection(db, 'serialEvents')), { serial: sn, status: 'in_stock', warehouseId, productId, salesReturnId: rRef.id, at: todayStr(), by: who() }));
         if (refund > 0) batch.set(doc(collection(db, 'vouchers')), { type: 'payment', amount: refund, party: c?.customerName || '', reason: 'مرتجع مبيعات', date: todayStr(), by: who(), createdAt: serverTimestamp() });
-        await batch.commit();
+        await guardStock('movement'); await batch.commit();
         msg.textContent = 'تم تسجيل المرتجع ✓';
         setTimeout(renderSalesReturn, 400);
       } catch (err) {
@@ -1044,7 +1077,7 @@
         batch.set(rRef, { supplierId, productId, warehouseId, qty, credit, date: todayStr(), by: who(), createdAt: serverTimestamp() });
         batch.set(doc(collection(db, 'stockMovements')), { type: 'out', productId, warehouseId, qty, delta: -qty, purchaseReturnId: rRef.id, date: todayStr(), by: who(), createdAt: serverTimestamp() });
         serials.forEach(sn => batch.set(doc(collection(db, 'serialEvents')), { serial: sn, status: 'returned_to_supplier', warehouseId: null, productId, purchaseReturnId: rRef.id, at: todayStr(), by: who() }));
-        await batch.commit();
+        await guardStock('movement'); await batch.commit();
         msg.textContent = 'تم تسجيل المرتجع ✓';
         setTimeout(renderPurchaseReturn, 400);
       } catch (err) {
@@ -1098,10 +1131,13 @@
       try {
         const lines = [{ account: dr, debit: amount }, { account: cr, credit: amount }];
         validateEntry(lines);
+        const entryDate = document.getElementById('j-date').value;
+        const lockSnap = await getDoc(doc(db, 'settings', 'main'));
+        assertNotLocked(entryDate, lockSnap.exists() ? lockSnap.data().lockDate : '');
         await addDoc(collection(db, 'journalEntries'), { date: document.getElementById('j-date').value, lines, by: who(), createdAt: serverTimestamp() });
         renderJournal();
       } catch (err) {
-        msg.textContent = err.message.includes('متوازن') || err.message.includes('قروش') || err.message.includes('مدين') || err.message.includes('حساب') || err.message.includes('لازم') ? err.message : 'مش قادر أحفظ القيد دلوقتي';
+        msg.textContent = err.message.includes('مقفولة') || err.message.includes('متوازن') || err.message.includes('قروش') || err.message.includes('مدين') || err.message.includes('حساب') || err.message.includes('لازم') ? err.message : 'مش قادر أحفظ القيد دلوقتي';
       }
     };
   }
@@ -1124,6 +1160,337 @@
         <thead><tr><th>الكود</th><th>الحساب</th><th>مدين</th><th>دائن</th><th>الرصيد</th></tr></thead>
         <tbody>${tb.rows.map(r => `<tr><td>${r.code}</td><td>${r.name}</td><td>${fmt(r.debit)}</td><td>${fmt(r.credit)}</td><td>${fmtBal(r.balance)}</td></tr>`).join('')}
           <tr><td></td><td><b>الإجمالي</b></td><td><b>${fmt(tb.totalDebit)}</b></td><td><b>${fmt(tb.totalCredit)}</b></td><td></td></tr></tbody></table></div>`;
+  }
+
+
+  // ===== الأصول الثابتة =====
+  async function renderAssets() {
+    viewEl.innerHTML = '<p class="muted">جاري التحميل...</p>';
+    const as = (await getDocs(collection(db, 'fixedAssets'))).docs.map(d => ({ id: d.id, ...d.data() }));
+    const today = todayStr().slice(0, 7);
+    viewEl.innerHTML = `
+      <h2 style="margin:0 0 12px">أصل ثابت جديد</h2>
+      <form class="card-form" novalidate><div class="grid">
+        <label>اسم الأصل<input id="fa-name"></label>
+        <label>التكلفة (ج.م)<input id="fa-cost" type="number" min="0" step="0.01"></label>
+        <label>العمر الإنتاجي (سنين)<input id="fa-years" type="number" min="1" step="1" value="5"></label>
+        <label>القيمة المتبقية (ج.م)<input id="fa-salvage" type="number" min="0" step="0.01" value="0"></label>
+        <label>تاريخ الشراء<input id="fa-date" type="date" value="${todayStr()}"></label>
+      </div>
+      <div class="actions"><button class="btn-primary" id="fa-save" type="button">حفظ الأصل</button><small id="fa-msg" class="muted"></small></div>
+      </form>
+      <h3 class="sec">سجل الأصول</h3>
+      <div class="table-wrap"><table>
+        <thead><tr><th>الأصل</th><th>تاريخ الشراء</th><th>التكلفة</th><th>الإهلاك المتراكم</th><th>القيمة الدفترية</th></tr></thead>
+        <tbody>${as.length ? as.map(a => {
+          const d = accumulatedDepreciation(a, today);
+          return `<tr><td>${a.name}</td><td>${a.purchaseDate}</td><td>${fmt(a.cost)}</td><td>${fmt(d.accumulated)}</td><td><b>${fmt(d.netBook)}</b></td></tr>`;
+        }).join('') : '<tr><td colspan="5" class="muted">مفيش أصول</td></tr>'}</tbody></table></div>`;
+    document.getElementById('fa-save').onclick = async () => {
+      const msg = document.getElementById('fa-msg');
+      try {
+        const v = validateAsset({
+          name: document.getElementById('fa-name').value,
+          cost: Math.round(Number(document.getElementById('fa-cost').value) * 100),
+          usefulYears: Number(document.getElementById('fa-years').value),
+          salvage: Math.round(Number(document.getElementById('fa-salvage').value || 0) * 100),
+          purchaseDate: document.getElementById('fa-date').value,
+        });
+        await addDoc(collection(db, 'fixedAssets'), { ...v, createdBy: who(), createdAt: serverTimestamp() });
+        renderAssets();
+      } catch (err) {
+        msg.textContent = err.message.match(/اسم|أكبر|العمر|تاريخ|أقل/) ? err.message : 'مش قادر أحفظ الأصل دلوقتي';
+      }
+    };
+  }
+
+
+  // ===== إدارة الشركة =====
+  async function renderTeam() {
+    viewEl.innerHTML = '<p class="muted">جاري التحميل...</p>';
+    const us = (await getDocs(collection(db, 'users'))).docs.map(d => ({ id: d.id, ...d.data() }));
+    const isMe = (u) => u.id === auth.currentUser?.uid;
+    viewEl.innerHTML = `
+      <p class="muted">الموظفين بيتسجلوا كحسابات دخول من Firebase Console (Authentication)، وبعدين تتضاف هنا بالصلاحية. الشاشة دي بتعدل الصلاحية والتفعيل بس.</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>الإيميل</th><th>الصلاحية</th><th>الحالة</th><th></th></tr></thead>
+        <tbody>${us.map(u => `<tr>
+          <td>${u.email || u.id}</td>
+          <td><select data-role="${u.id}" ${isMe(u) ? 'disabled' : ''}><option value="admin" ${u.role === 'admin' ? 'selected' : ''}>أدمن</option><option value="staff" ${u.role !== 'admin' ? 'selected' : ''}>موظف</option></select></td>
+          <td>${u.active ? 'مفعّل' : 'موقوف'}</td>
+          <td>${isMe(u) ? '—' : `<button class="btn-small ghost" data-toggle="${u.id}" data-on="${u.active ? 1 : 0}">${u.active ? 'إيقاف' : 'تفعيل'}</button>`}</td>
+        </tr>`).join('')}</tbody></table></div>
+      <p class="muted" id="tm-msg"></p>`;
+    viewEl.querySelectorAll('[data-role]').forEach(el => el.onchange = async () => {
+      try { await updateDoc(doc(db, 'users', el.dataset.role), { role: el.value, updatedAt: serverTimestamp() }); renderTeam(); }
+      catch (e) { document.getElementById('tm-msg').textContent = 'مش قادر أغيّر الصلاحية'; }
+    });
+    viewEl.querySelectorAll('[data-toggle]').forEach(el => el.onclick = async () => {
+      try { await updateDoc(doc(db, 'users', el.dataset.toggle), { active: el.dataset.on !== '1', updatedAt: serverTimestamp() }); renderTeam(); }
+      catch (e) { document.getElementById('tm-msg').textContent = 'مش قادر أغيّر الحالة'; }
+    });
+  }
+
+  // قائمة بسيطة بإضافة: بتتستخدم للفروع والمناديب والشركاء
+  async function renderSimpleList({ collName, title, fields, validate, columns, extra }) {
+    viewEl.innerHTML = '<p class="muted">جاري التحميل...</p>';
+    const rows = (await getDocs(collection(db, collName))).docs.map(d => ({ id: d.id, ...d.data() }));
+    viewEl.innerHTML = `
+      <h2 style="margin:0 0 12px">${title} — جديد</h2>
+      <form class="card-form" novalidate><div class="grid">
+        ${fields.map(f => `<label>${f.label}<input id="sl-${f.key}" type="${f.type || 'text'}" ${f.step ? `step="${f.step}"` : ''}></label>`).join('')}
+      </div>
+      <div class="actions"><button class="btn-primary" id="sl-save" type="button">حفظ</button><small id="sl-msg" class="muted"></small></div></form>
+      <h3 class="sec">القائمة</h3>
+      <div class="table-wrap"><table>
+        <thead><tr>${columns.map(c => `<th>${c.label}</th>`).join('')}</tr></thead>
+        <tbody>${rows.length ? rows.map(r => `<tr>${columns.map(c => `<td>${c.get(r)}</td>`).join('')}</tr>`).join('')
+          : `<tr><td colspan="${columns.length}" class="muted">مفيش بيانات</td></tr>`}</tbody></table></div>
+      ${extra ? extra(rows) : ''}`;
+    document.getElementById('sl-save').onclick = async () => {
+      const msg = document.getElementById('sl-msg');
+      const raw = {};
+      fields.forEach(f => raw[f.key] = document.getElementById('sl-' + f.key).value);
+      try {
+        const data = validate(raw, rows);
+        await addDoc(collection(db, collName), { ...data, createdBy: who(), createdAt: serverTimestamp() });
+        renderSimpleList(arguments[0]);
+      } catch (err) {
+        msg.textContent = err.message.match(/اكتب|غير|من 0|هيتعدى|أكبر|مفيش|الرقم|العمولة|النسبة/) ? err.message : 'مش قادر أحفظ دلوقتي';
+      }
+    };
+  }
+
+  const renderBranches = () => renderSimpleList({
+    collName: 'branches', title: 'فرع',
+    fields: [{ key: 'name', label: 'اسم الفرع' }, { key: 'address', label: 'العنوان' }],
+    validate: (r) => validateBranch(r),
+    columns: [{ label: 'الفرع', get: r => r.name }, { label: 'العنوان', get: r => r.address || '—' }],
+  });
+  const renderReps = () => renderSimpleList({
+    collName: 'reps', title: 'مندوب',
+    fields: [{ key: 'name', label: 'الاسم' }, { key: 'phone', label: 'الموبايل', type: 'tel' }, { key: 'commissionPct', label: 'العمولة %', type: 'number', step: '0.01' }],
+    validate: (r) => validateRep({ name: r.name, phone: r.phone, commissionPct: Number(r.commissionPct || 0) }),
+    columns: [{ label: 'المندوب', get: r => r.name }, { label: 'الموبايل', get: r => r.phone }, { label: 'العمولة', get: r => (r.commissionBps || 0) / 100 + '%' }],
+  });
+  const renderPartners = () => renderSimpleList({
+    collName: 'partners', title: 'شريك',
+    fields: [{ key: 'name', label: 'الاسم' }, { key: 'sharePct', label: 'نسبة الحصة %', type: 'number', step: '0.01' }],
+    validate: (r, rows) => validatePartner({ name: r.name, sharePct: Number(r.sharePct) }, rows),
+    columns: [{ label: 'الشريك', get: r => r.name }, { label: 'الحصة', get: r => (r.shareBps || 0) / 100 + '%' }],
+    extra: (rows) => rows.length ? `<p class="muted">إجمالي الحصص: ${(rows.reduce((s, r) => s + (r.shareBps || 0), 0)) / 100}%</p>` : '',
+  });
+
+
+  // ===== التقارير =====
+  async function renderReportsPeriod() {
+    viewEl.innerHTML = '<p class="muted">جاري التحميل...</p>';
+    const get = async (n) => (await getDocs(collection(db, n))).docs.map(d => ({ id: d.id, ...d.data() }));
+    const [contracts, payments, purchases, expenses] = await Promise.all(['contracts','payments','purchases','expenses'].map(get));
+    const first = todayStr().slice(0, 8) + '01';
+    viewEl.innerHTML = `
+      <div class="toolbar">
+        <label>من <input id="rp-from" type="date" value="${first}"></label>
+        <label>إلى <input id="rp-to" type="date" value="${todayStr()}"></label>
+        <button class="btn-primary" id="rp-run" type="button">عرض</button>
+        <button class="btn-small ghost" id="rp-csv" type="button">تصدير CSV</button>
+        <button class="btn-small ghost" id="rp-pdf" type="button">طباعة / PDF</button>
+      </div>
+      <div id="rp-out"></div>`;
+    let last = null;
+    const run = () => {
+      const from = document.getElementById('rp-from').value, to = document.getElementById('rp-to').value;
+      if (!from || !to || from > to) { document.getElementById('rp-out').innerHTML = '<p class="muted">اختار فترة صحيحة</p>'; return; }
+      last = periodReport({ contracts, payments, purchases, expenses }, from, to);
+      document.getElementById('rp-out').innerHTML = `<div class="kpis">
+        <div class="kpi"><span>عدد العقود</span><b>${last.salesCount}</b></div>
+        <div class="kpi"><span>قيمة المبيعات</span><b>${fmt(last.salesValue)} ج.م</b></div>
+        <div class="kpi"><span>الفوائد</span><b>${fmt(last.interest)} ج.م</b></div>
+        <div class="kpi"><span>المحصّل</span><b>${fmt(last.collected)} ج.م</b></div>
+        <div class="kpi"><span>المشتريات</span><b>${fmt(last.purchases)} ج.م</b></div>
+        <div class="kpi"><span>المصروفات</span><b>${fmt(last.expenses)} ج.م</b></div></div>`;
+    };
+    document.getElementById('rp-run').onclick = run;
+    document.getElementById('rp-pdf').onclick = () => { if (!last) run(); window.print(); };
+    document.getElementById('rp-csv').onclick = () => {
+      if (!last) run();
+      const csv = toCSV([last], [
+        { label: 'من', get: r => r.from }, { label: 'إلى', get: r => r.to },
+        { label: 'عدد العقود', get: r => r.salesCount }, { label: 'قيمة المبيعات', get: r => fmt(r.salesValue) },
+        { label: 'الفوائد', get: r => fmt(r.interest) }, { label: 'المحصّل', get: r => fmt(r.collected) },
+        { label: 'المشتريات', get: r => fmt(r.purchases) }, { label: 'المصروفات', get: r => fmt(r.expenses) },
+      ]);
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+      a.download = `sky-report-${last.from}-${last.to}.csv`;
+      a.click();
+    };
+    run();
+  }
+
+  // ===== الإعدادات =====
+  async function renderSettings() {
+    viewEl.innerHTML = '<p class="muted">جاري التحميل...</p>';
+    const snap = await getDoc(doc(db, 'settings', 'main'));
+    const cfg = snap.exists() ? snap.data() : {};
+    viewEl.innerHTML = `
+      <h2 style="margin:0 0 12px">إعدادات الشركة</h2>
+      <form class="card-form" novalidate><div class="grid">
+        <label>اسم الشركة<input id="st-company" value="${cfg.companyName || ''}"></label>
+        <label>التليفون<input id="st-phone" value="${cfg.phone || ''}"></label>
+        <label>العنوان<input id="st-address" value="${cfg.address || ''}"></label>
+        <label>قالب رسالة التذكير<textarea id="st-template" rows="3">${cfg.reminderTemplate || 'مرحباً {الاسم}، قسطك {المبلغ} بتاريخ {التاريخ}. — {الشركة}'}</textarea></label>
+      </div>
+      <p class="muted">المتغيرات المتاحة: {الاسم} {المبلغ} {التاريخ} {الشركة}</p>
+      <div class="actions"><button class="btn-primary" id="st-save" type="button">حفظ الإعدادات</button><small id="st-msg" class="muted"></small></div>
+      </form>`;
+    document.getElementById('st-save').onclick = async () => {
+      const msg = document.getElementById('st-msg');
+      try {
+        const template = validateTemplate(document.getElementById('st-template').value);
+        await setDoc(doc(db, 'settings', 'main'), {
+          companyName: document.getElementById('st-company').value.trim(),
+          phone: document.getElementById('st-phone').value.trim(),
+          address: document.getElementById('st-address').value.trim(),
+          reminderTemplate: template, updatedBy: who(), updatedAt: serverTimestamp(),
+        }, { merge: true });
+        msg.textContent = 'تم الحفظ ✓';
+      } catch (err) {
+        msg.textContent = err.message.includes('متغيرات') || err.message.includes('اكتب') ? err.message : 'مش قادر أحفظ الإعدادات دلوقتي';
+      }
+    };
+  }
+
+
+  // ===== تذكيرات واتساب =====
+  async function renderWhatsAppReminders() {
+    viewEl.innerHTML = '<p class="muted">جاري التحميل...</p>';
+    const [cs, is, cl, cfgSnap] = await Promise.all([
+      getDocs(collection(db, 'contracts')), getDocs(collection(db, 'installments')), getDocs(collection(db, 'clients')), getDoc(doc(db, 'settings', 'main'))]);
+    const contracts = new Map(cs.docs.map(d => [d.id, { id: d.id, ...d.data() }]));
+    const clients = new Map(cl.docs.map(d => [d.id, d.data()]));
+    const cfg = cfgSnap.exists() ? cfgSnap.data() : {};
+    const template = cfg.reminderTemplate || 'مرحباً {الاسم}، قسطك {المبلغ} بتاريخ {التاريخ}. — {الشركة}';
+    const today = todayStr();
+    const due = is.docs.map(d => ({ id: d.id, ...d.data() }))
+      .map(i => ({ i, c: contracts.get(i.contractId) || {}, st: installmentStatus(i, (contracts.get(i.contractId) || {}).terms || {}, today) }))
+      .filter(x => x.st.status === 'overdue' || x.st.status === 'today')
+      .sort((a, b) => a.i.dueDate.localeCompare(b.i.dueDate));
+    viewEl.innerHTML = `
+      <p class="muted">الأقساط المستحقة اليوم أو المتأخرة. الرسالة بتتفتح في واتساب وإنت بتبعتها بنفسك.</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>العميل</th><th>الموبايل</th><th>المستحق</th><th>التاريخ</th><th></th></tr></thead>
+        <tbody>${due.length ? due.map(({ i, c, st }) => {
+          const phone = clients.get(c.clientId)?.phone || '';
+          const msg = renderTemplate(template, { 'الاسم': c.customerName || '', 'المبلغ': fmt(st.totalDue) + ' ج.م', 'التاريخ': i.dueDate, 'الشركة': cfg.companyName || 'SKY' });
+          let link = '';
+          try { link = whatsAppLink(phone, msg); } catch (e) { link = ''; }
+          return `<tr><td>${c.customerName || '—'}</td><td>${phone || 'مفيش رقم'}</td><td>${fmt(st.totalDue)}</td><td>${i.dueDate}</td>
+            <td>${link ? `<a class="btn-small" href="${link}" target="_blank" rel="noopener">واتساب</a>` : '—'}</td></tr>`;
+        }).join('') : '<tr><td colspan="5" class="muted">مفيش أقساط مستحقة</td></tr>'}</tbody></table></div>`;
+  }
+
+
+  // ===== مطابقة وتسويات وإيقاف المخزون =====
+  async function renderReconcile() {
+    viewEl.innerHTML = '<p class="muted">جاري الحساب...</p>';
+    const st = await loadStock();
+    const mm = reconcileSerials(st);
+    viewEl.innerHTML = mm.length ? `
+      <p class="muted">الفروق بين الدفاتر والسيريالات الموجودة فعلاً. ده بيوضح بس، والتصحيح بيتم بجرد أو تسوية.</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>الصنف</th><th>المخزن</th><th>حسب الدفاتر</th><th>الموجود فعلاً</th><th>الفرق</th></tr></thead>
+        <tbody>${mm.map(m => `<tr><td>${m.product}</td><td>${m.warehouse}</td><td>${m.book}</td><td>${m.physical}</td><td><b>${m.diff > 0 ? '+' : ''}${m.diff}</b></td></tr>`).join('')}</tbody></table></div>`
+      : '<div class="empty">كل الأرصدة متطابقة ✓</div>';
+  }
+
+  async function renderAdjustments() {
+    viewEl.innerHTML = '<p class="muted">جاري التحميل...</p>';
+    const st = await loadStock();
+    const adj = st.movements.filter(m => m.type === 'adjust').sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+    const pname = (id) => st.products.find(p => p.id === id)?.name || id;
+    const wname = (id) => st.warehouses.find(w => w.id === id)?.name || id;
+    viewEl.innerHTML = `
+      <p class="muted">التسويات بتتسجل من شاشة جرد المخزون، ومفيش تعديل ولا حذف لها.</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>التاريخ</th><th>الصنف</th><th>المخزن</th><th>الفرق</th></tr></thead>
+        <tbody>${adj.length ? adj.map(m => `<tr><td>${m.date || '—'}</td><td>${pname(m.productId)}</td><td>${wname(m.warehouseId)}</td><td>${m.qty > 0 ? '+' : ''}${m.qty}</td></tr>`).join('')
+          : '<tr><td colspan="4" class="muted">مفيش تسويات</td></tr>'}</tbody></table></div>`;
+  }
+
+  async function renderFreeze() {
+    viewEl.innerHTML = '<p class="muted">جاري التحميل...</p>';
+    const snap = await getDoc(doc(db, 'settings', 'main'));
+    const frozen = !!(snap.exists() && snap.data().stockFrozen);
+    viewEl.innerHTML = `
+      <h2 style="margin:0 0 12px">إيقاف حركات المخزون</h2>
+      <p class="muted">لما الحركات تتوقف، مفيش صرف ولا شراء ولا تحويل. الجرد بيفضل مسموح.</p>
+      <div class="kpis"><div class="kpi"><span>الحالة</span><b>${frozen ? 'متوقفة' : 'شغالة'}</b></div></div>
+      <div class="actions"><button class="btn-primary" id="fz-toggle" type="button">${frozen ? 'تشغيل الحركات' : 'إيقاف الحركات'}</button><small id="fz-msg" class="muted"></small></div>`;
+    document.getElementById('fz-toggle').onclick = async () => {
+      try {
+        await setDoc(doc(db, 'settings', 'main'), { stockFrozen: !frozen, updatedBy: who(), updatedAt: serverTimestamp() }, { merge: true });
+        renderFreeze();
+      } catch (err) { document.getElementById('fz-msg').textContent = 'مش قادر أغيّر الحالة'; }
+    };
+  }
+
+
+  // ===== الفترات والمطابقة المحاسبية والإعدادات =====
+  async function renderPeriods() {
+    viewEl.innerHTML = '<p class="muted">جاري التحميل...</p>';
+    const snap = await getDoc(doc(db, 'settings', 'main'));
+    const lock = snap.exists() ? (snap.data().lockDate || '') : '';
+    viewEl.innerHTML = `
+      <h2 style="margin:0 0 12px">الفترات والإقفال</h2>
+      <p class="muted">القيود اليدوية بتاريخ قبل أو يوم القفل بتترفض. الأدمن بس يقدر يغيّر التاريخ.</p>
+      <div class="kpis"><div class="kpi"><span>مقفول لحد</span><b>${lock || 'مش مقفول'}</b></div></div>
+      <form class="card-form" novalidate style="margin-top:14px"><div class="grid">
+        <label>تاريخ القفل الجديد<input id="pd-lock" type="date" value="${lock}"></label>
+      </div>
+      <div class="actions"><button class="btn-primary" id="pd-save" type="button">حفظ القفل</button><small id="pd-msg" class="muted"></small></div></form>`;
+    document.getElementById('pd-save').onclick = async () => {
+      try {
+        const next = setLockDate(lock, document.getElementById('pd-lock').value);
+        await setDoc(doc(db, 'settings', 'main'), { lockDate: next, updatedBy: who(), updatedAt: serverTimestamp() }, { merge: true });
+        renderPeriods();
+      } catch (err) { document.getElementById('pd-msg').textContent = err.message.match(/غير|لورا/) ? err.message : 'مش قادر أحفظ القفل'; }
+    };
+  }
+
+  async function renderCashReconcile() {
+    viewEl.innerHTML = '<p class="muted">جاري الحساب...</p>';
+    const src = await loadCash();
+    const ledger = cashBalance(src);
+    const entries = await loadAccounting();
+    const tb = trialBalance(entries);
+    const cashAcc = tb.rows.find(r => r.code === '1000').balance;
+    const r = reconcileCash(ledger, cashAcc);
+    viewEl.innerHTML = `
+      <div class="kpis">
+        <div class="kpi"><span>رصيد الخزينة (من الحركات)</span><b>${fmt(ledger)} ج.م</b></div>
+        <div class="kpi"><span>رصيد حساب الخزينة (من القيود)</span><b>${fmt(cashAcc)} ج.م</b></div>
+        <div class="kpi"><span>الحالة</span><b>${r.matched ? 'متطابق ✓' : 'فرق ' + fmt(r.diff) + ' ج.م'}</b></div>
+      </div>
+      <p class="muted" style="margin-top:12px">لو فيه فرق، غالباً سند قبض أو صرف مسجل بدون قيد يدوي.</p>`;
+  }
+
+  async function renderCompanyType() {
+    viewEl.innerHTML = '<p class="muted">جاري التحميل...</p>';
+    const snap = await getDoc(doc(db, 'settings', 'main'));
+    const cur = snap.exists() ? (snap.data().companyType || 'both') : 'both';
+    viewEl.innerHTML = `
+      <h2 style="margin:0 0 12px">نوع الشركة</h2>
+      <form class="card-form" novalidate><div class="grid">
+        <label>النوع<select id="ct-type">${Object.entries(COMPANY_TYPES).map(([k, v]) => `<option value="${k}" ${k === cur ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+      </div>
+      <div class="actions"><button class="btn-primary" id="ct-save" type="button">حفظ</button><small id="ct-msg" class="muted"></small></div></form>`;
+    document.getElementById('ct-save').onclick = async () => {
+      try {
+        await setDoc(doc(db, 'settings', 'main'), { companyType: document.getElementById('ct-type').value, updatedBy: who(), updatedAt: serverTimestamp() }, { merge: true });
+        document.getElementById('ct-msg').textContent = 'تم الحفظ ✓';
+      } catch (err) { document.getElementById('ct-msg').textContent = 'مش قادر أحفظ النوع دلوقتي'; }
+    };
   }
 
   // ===== العملاء والضامنين =====
