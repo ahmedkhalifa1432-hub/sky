@@ -47,3 +47,18 @@ export function addDays(dateStr, n) {
   d.setUTCDate(d.getUTCDate() + n);
   return d.toISOString().slice(0, 10);
 }
+
+// تحصيل آخر N يوم (للرسم البياني)
+export function collectionSeries(payments, todayStr, days) {
+  const out = [];
+  for (let i = days - 1; i >= 0; i--) {
+    const d = addDays(todayStr, -i);
+    out.push({ date: d, amount: payments.filter(p => p.date === d).reduce((s, p) => s + p.amount, 0) });
+  }
+  return out;
+}
+
+// أصل الأقساط غير المحصّلة + عدد العملاء
+export function portfolio(installments) {
+  return installments.reduce((s, i) => s + Math.max(0, i.amount - (i.paidAmount || 0)), 0);
+}

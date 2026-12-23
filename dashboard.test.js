@@ -31,3 +31,10 @@ assert.strictEqual(s.upcoming7, 50000, 'الأقساط خلال 7 أيام بس'
 assert.strictEqual(s.openContracts, 2);
 
 console.log('✓ الرئيسية: تحصيل اليوم والشهر، مبيعات الشهر، المتأخرات، مستحق اليوم، الجاي خلال 7 أيام');
+import { collectionSeries, portfolio, addDays } from './dashboard.js';
+assert.strictEqual(addDays('2027-03-01', -1), '2027-02-28');
+const series = collectionSeries([{ date: '2027-03-13', amount: 500 }, { date: '2027-03-11', amount: 200 }, { date: '2027-03-11', amount: 100 }], '2027-03-13', 3);
+assert.deepStrictEqual(series.map(x => x.amount), [300, 0, 500], 'ترتيب الأيام وجمع المبالغ');
+assert.strictEqual(series[2].date, '2027-03-13');
+assert.strictEqual(portfolio([{ amount: 1000, paidAmount: 400 }, { amount: 500, paidAmount: 500 }]), 600);
+console.log('✓ الرسم والمحفظة: تحصيل آخر أيام، وأصل الأقساط غير المحصّلة');
