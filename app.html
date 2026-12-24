@@ -220,6 +220,23 @@
   .filterbar label { display:flex; flex-direction:column; gap:6px; font-size:13px; color:var(--muted); }
   .filterbar .btn-primary { height:44px; }
   @media (max-width: 700px) { .filterbar { grid-template-columns:minmax(0,1fr); } }
+
+  .sec-h { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-top:22px; }
+  .sec-h .sec { margin:0; }
+  .sec-link { color:#10b981; font-size:13px; font-weight:700; cursor:pointer; }
+  .sec-link:hover { text-decoration:underline; }
+  .sec-sub { margin:2px 0 10px; font-size:13px; }
+  .dcard.clickable { cursor:pointer; }
+  .dcard.clickable:hover .dico { transform: translateX(-3px) scale(1.12); }
+  .dcard.clickable:active { transform: scale(.98); }
+  .dico { transition: transform .25s ease, background-color .25s ease; }
+  .dcard.clickable:hover { box-shadow: 0 10px 24px rgba(0,0,0,.25); }
+  .dcard.clickable .dval { transition: color .25s ease; }
+  .dcard.clickable:hover .dval { color:#34d399; }
+  .dcard.bad.clickable:hover .dval { color:#f87171; }
+  .feed-more { display:block; text-align:center; margin-top:14px; color:#10b981; font-weight:700; font-size:13px; cursor:pointer; }
+  .feed-more:hover { text-decoration:underline; }
+  .dgrid4 .dcard { min-height:132px; }
   .logout { margin-top:auto; }
 
   /* عناصر الشاشات */
@@ -309,7 +326,7 @@
   import { createState, setAmount, resetState, total as sumState, setDate } from './schedule-edit.js';
   import { buildDates } from './calc.js';
   import { contractSummary } from './contract-summary.js';
-  import { dashboardStats, collectionSeries, portfolio } from './dashboard.js';
+  import { dashboardStats, collectionSeries, portfolio, addDays } from './dashboard.js';
   import { validateClient } from './clients.js';
   import { validateProduct, marginOf, UNITS } from './products.js';
   import { validateMovement, balance, transferPair, signedQty, parseSerials, validateSerialIssue, serialState } from './stock.js';
@@ -361,6 +378,7 @@
   const viewEl = document.getElementById('view');
 
   // أقسام مبدئية: هتتبدل بشاشاتها الحقيقية مرحلة مرحلة
+  let pendingInstFilter = null;
   function render(key) {
     titleEl.textContent = findLabel(key) || 'SKY';
     const mt = document.getElementById('mtop-title'); if (mt) mt.textContent = findLabel(key) || 'SKY';
@@ -403,7 +421,7 @@
     else if (key === 'purchases.returns') renderPurchaseReturn();
     else if (key === 'products.categories') renderCategories();
     else if (key === 'sales.invoices') { renderContractsIndex(); }
-    else if (key === 'sales.installments') renderInstallments();
+    else if (key === 'sales.installments') { const f = pendingInstFilter; pendingInstFilter = null; renderInstallments(f || 'all'); }
     else viewEl.innerHTML = `<div class="empty">قسم "${findLabel(key)}" تحت الإنشاء</div>`;
     document.querySelectorAll('[data-key]').forEach(b => {
       const on = b.dataset.key === key;
@@ -821,61 +839,91 @@
   async function renderDashboard() {
     viewEl.innerHTML = '<p class="muted">جاري التحميل...</p>';
     const get = async (n) => (await getDocs(collection(db, n))).docs.map(d => ({ id: d.id, ...d.data() }));
-    const [contracts, installments, payments, clients] = await Promise.all(['contracts','installments','payments','clients'].map(get));
+    const [contracts, installments, payments, clients, expenses, moves, products] =
+      await Promise.all(['contracts','installments','payments','clients','expenses','stockMovements','products'].map(get));
     const today = todayStr();
+    const tomorrow = addDays(today, 1);
+    const month = today.slice(0, 7);
+    const monthName = new Date(today + 'T00:00:00').toLocaleDateString('ar-EG', { month: 'long', year: 'numeric' });
     const st = dashboardStats({ contracts, installments, payments }, today);
+    const cash = cashBalance(await loadCash());
+    const cname = (cid) => (contracts.find(c => c.id === cid) || {}).customerName || '—';
+
+    // أرقام الشهر
+    const monthC = contracts.filter(c => (c.startDate || '').startsWith(month));
+    const downMonth = monthC.reduce((s, c) => s + (c.totals?.downPayment || 0), 0);
+    const interestMonth = monthC.reduce((s, c) => s + (c.totals?.interest || 0), 0);
+    const salesMonth = monthC.reduce((s, c) => s + (c.totals?.cashPrice || 0), 0);
+    const dueMonth = installments.filter(i => (i.dueDate || '').startsWith(month));
+    const dueMonthAmt = dueMonth.reduce((s, i) => s + i.amount, 0);
+    const expMonth = expenses.filter(e => (e.date || '').startsWith(month)).reduce((s, e) => s + e.amount, 0);
+    const costOfMonthSales = moves.filter(m => m.type === 'out' && m.contractId && (m.date || '').startsWith(month))
+      .reduce((s, m) => s + (m.qty || 0) * ((products.find(p => p.id === m.productId) || {}).costPrice || 0), 0);
+    const productProfit = salesMonth - costOfMonthSales;
+    const recent = [...payments].sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0)).slice(0, 6);
     const series = collectionSeries(payments, today, 7);
     const maxV = Math.max(1, ...series.map(x => x.amount));
     const best = series.reduce((a, b) => (b.amount > a.amount ? b : a), series[0]);
     const avg = Math.round(series.reduce((s, x) => s + x.amount, 0) / series.length);
-    const cname = (cid) => (contracts.find(c => c.id === cid) || {}).customerName || '—';
-    const recent = [...payments].sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0)).slice(0, 6);
     const pct = st.dueToday ? Math.min(100, Math.round(st.collectedToday / st.dueToday * 100)) : 0;
-    const cash = cashBalance(await loadCash());
-    const delay = (i) => `style="animation-delay:${i * 60}ms"`;
-    const kpi = (i, label, value, sub, icon, tone = '') => `
-      <div class="dcard ${tone}" ${delay(i)}>
+    const tomorrowDue = installments.filter(i => i.dueDate === tomorrow && i.status !== 'paid');
+    const tomorrowAmt = tomorrowDue.reduce((s, i) => s + Math.max(0, i.amount - (i.paidAmount || 0)), 0);
+    const paidTodayCount = payments.filter(p => p.date === today).length;
+    const totalSales = contracts.reduce((s, c) => s + (c.totals?.totalAfterInterest || 0), 0);
+    const afterDown = contracts.reduce((s, c) => s + ((c.totals?.totalAfterInterest || 0) - (c.totals?.downPayment || 0)), 0);
+
+    const delay = (i) => `style="animation-delay:${i * 55}ms"`;
+    const go = (key, filter) => `data-go="${key}"${filter ? ` data-filter="${filter}"` : ''}`;
+    const card = (i, label, value, sub, icon, opts = {}) => `
+      <div class="dcard ${opts.tone || ''} ${opts.go ? 'clickable' : ''}" ${delay(i)} ${opts.go ? go(opts.go, opts.filter) : ''}>
         <div class="dcard-h"><span>${label}</span><span class="dico">${ICONS_DASH[icon] || ''}</span></div>
         <b class="dval">${value}</b>${sub ? `<small class="muted">${sub}</small>` : ''}
       </div>`;
+
     viewEl.innerHTML = `
       <div class="hero">
         <div>
-          <div class="hero-hi">مساء الخير</div>
+          <div class="hero-hi">${new Date().getHours() < 12 ? 'صباح الخير' : 'مساء الخير'}، محمد</div>
           <h2 class="hero-t">نظرة عامة على نشاطك</h2>
           <p class="muted">${st.dueTodayCount ? `عندك ${st.dueTodayCount} قسط مستحق النهارده` : 'مفيش أقساط مستحقة النهارده'} · المحصّل النهارده ${fmt(st.collectedToday)} ج.م</p>
         </div>
         <div class="hero-actions">
-          <button class="btn-primary" data-go="sales.invoices" type="button">+ عقد جديد</button>
+          <button class="btn-small ghost" data-go="reports.main" type="button">تقرير شامل</button>
+          <button class="btn-small ghost" data-go="company.branches" type="button">الفروع</button>
           <button class="btn-small ghost" data-go="sales.installments" type="button">الأقساط</button>
-          <button class="btn-small ghost" data-go="reports.main" type="button">تقرير</button>
+          <button class="btn-primary" data-go="sales.invoices" type="button">+ عقد جديد</button>
         </div>
       </div>
 
-      <h3 class="sec">التحصيل اليوم</h3>
+      <div class="sec-h"><h3 class="sec">التحصيل اليوم</h3><a class="sec-link" data-go="sales.installments" data-filter="today">واجبة التحصيل ←</a></div>
       <div class="dgrid4">
-        <div class="dcard hi" ${delay(0)}>
+        <div class="dcard hi clickable" ${delay(0)} ${go('sales.installments', 'today')}>
           <div class="dcard-h"><span>واجب التحصيل اليوم</span><span class="dico">${ICONS_DASH.cal}</span></div>
           <b class="dval">${fmt(st.dueToday)} ج.م</b>
           <small>${st.dueTodayCount} قسط مستحق</small>
           <div class="bar"><i style="width:${pct}%"></i></div>
           <div class="bar-row"><span>تم ${fmt(st.collectedToday)}</span><span>المتبقي ${fmt(Math.max(0, st.dueToday - st.collectedToday))}</span></div>
         </div>
-        ${kpi(1, 'تم تحصيله اليوم', fmt(st.collectedToday) + ' ج.م', 'كل الدفعات المسجلة اليوم', 'ok')}
-        ${kpi(2, 'أقساط متأخرة', fmt(st.overdueAmount) + ' ج.م', st.overdueCount + ' قسط متأخر', 'warn', 'bad')}
-        ${kpi(3, 'الجاي خلال 7 أيام', fmt(st.upcoming7) + ' ج.م', 'أقساط مستحقة خلال أسبوع', 'cal')}
+        ${card(1, 'تم تحصيله اليوم', fmt(st.collectedToday) + ' ج.م', paidTodayCount + ' دفعة مسجلة اليوم', 'ok', { go: 'sales.installments', filter: 'paidToday' })}
+        ${card(2, 'أقساط متأخرة', fmt(st.overdueAmount) + ' ج.م', st.overdueCount + ' قسط متأخر', 'warn', { tone: 'bad', go: 'sales.installments', filter: 'overdue' })}
+        ${card(3, 'واجب التحصيل غداً', fmt(tomorrowAmt) + ' ج.م', tomorrowDue.length + ' قسط مستحق غداً', 'cal', { go: 'sales.installments', filter: 'tomorrow' })}
       </div>
 
-      <h3 class="sec">أداء الشهر</h3>
+      <div class="sec-h"><h3 class="sec">أداء ${monthName}</h3><a class="sec-link" data-go="reports.main">التقارير ←</a></div>
+      <p class="muted sec-sub">المبيعات والتحصيل والأرباح والمصروفات خلال الشهر الحالي.</p>
       <div class="dgrid4">
-        ${kpi(4, 'مبيعات الشهر', fmt(st.salesMonthValue) + ' ج.م', st.salesMonthCount + ' عقد', 'up')}
-        ${kpi(5, 'المحصّل هذا الشهر', fmt(st.collectedMonth) + ' ج.م', 'حسب تاريخ التحصيل', 'ok')}
-        ${kpi(6, 'العقود المفتوحة', st.openContracts, 'عقود لسه عليها أقساط', 'doc')}
-        ${kpi(7, 'رصيد الخزينة', fmt(cash) + ' ج.م', 'من كل الحركات النقدية', 'wallet')}
+        ${card(4, 'مبيعات الشهر', fmt(salesMonth) + ' ج.م', monthC.length + ' عقد أُضيف هذا الشهر', 'up', { go: 'sales.invoices' })}
+        ${card(5, 'إجمالي المقدمات', fmt(downMonth) + ' ج.م', 'مقدمات العقود المضافة هذا الشهر', 'wallet')}
+        ${card(6, 'أقساط محصلة هذا الشهر', fmt(st.collectedMonth) + ' ج.م', 'حسب تاريخ التحصيل الفعلي', 'ok', { go: 'sales.installments' })}
+        ${card(7, 'أرباح التقسيط المتوقعة', fmt(interestMonth) + ' ج.م', 'فوائد العقود المضافة هذا الشهر', 'doc')}
+        ${card(8, 'صافي أرباح المنتجات', fmt(productProfit) + ' ج.م', 'مبيعات الشهر − تكلفة الصرف', 'stack')}
+        ${card(9, 'أقساط هذا الشهر', dueMonth.length + ' قسط', 'بإجمالي ' + fmt(dueMonthAmt) + ' ج.م', 'cal', { go: 'sales.installments' })}
+        ${card(10, 'مصروفات الشهر', fmt(expMonth) + ' ج.م', 'المصروفات المسجلة هذا الشهر', 'wallet', { go: 'finance.expenses' })}
+        ${card(11, 'مبيعات الكاش هذا الشهر', '0 ج.م', 'العقود النقدية المضافة هذا الشهر', 'wallet')}
       </div>
 
       <div class="dgrid2">
-        <div class="dpanel" ${delay(8)}>
+        <div class="dpanel" ${delay(12)}>
           <div class="dpanel-h"><div><h4>تحصيل الأقساط</h4><small class="muted">المبالغ المحصلة يومياً خلال آخر 7 أيام</small></div></div>
           <div class="dstats">
             <div><span>إجمالي الفترة</span><b>${fmt(series.reduce((s, x) => s + x.amount, 0))} ج.م</b></div>
@@ -890,26 +938,31 @@
           <div class="axis">${series.map(x => `<span>${x.date.slice(8)}/${x.date.slice(5,7)}</span>`).join('')}</div>
         </div>
 
-        <div class="dpanel" ${delay(9)}>
+        <div class="dpanel" ${delay(13)}>
           <div class="dpanel-h"><div><h4>آخر العمليات</h4><small class="muted">أحدث الدفعات المسجلة</small></div></div>
           ${recent.length ? `<ul class="feed">${recent.map(p => `<li>
               <span class="dot-ok"></span>
               <div><b>${cname(p.contractId)}</b><small class="muted">${p.date}</small></div>
               <strong>${fmt(p.amount)} ج.م</strong></li>`).join('')}</ul>`
             : '<div class="empty-small">لا توجد عمليات حديثة</div>'}
+          <a class="feed-more" data-go="sales.installments">مشاهدة جميع المعاملات</a>
         </div>
       </div>
 
       <h3 class="sec">المحفظة والأرصدة</h3>
       <div class="dgrid4">
-        ${kpi(10, 'إجمالي العملاء', clients.length + ' عميل', 'العملاء المسجلين', 'users')}
-        ${kpi(11, 'العقود الجارية', st.openContracts + ' عقد', 'عقود عليها أقساط', 'doc')}
-        ${kpi(12, 'رأس المال المتبقي لدى العملاء', fmt(portfolio(installments)) + ' ج.م', 'أصل الأقساط غير المحصّلة', 'stack')}
-        ${kpi(13, 'إجمالي الخزنة', fmt(cash) + ' ج.م', 'رصيد الخزينة الحالي', 'wallet')}
+        ${card(14, 'إجمالي العملاء', clients.length + ' عميل', 'العملاء المسجلين', 'users', { go: 'customers.list' })}
+        ${card(15, 'العقود الجارية', st.openContracts + ' عقد', 'عقود عليها أقساط', 'doc', { go: 'sales.invoices' })}
+        ${card(16, 'رأس المال المتبقي لدى العملاء', fmt(portfolio(installments)) + ' ج.م', 'أصل الأقساط غير المحصّلة', 'stack', { go: 'sales.installments' })}
+        ${card(17, 'إجمالي رصيد الخزينة', fmt(cash) + ' ج.م', 'رصيد الخزينة الحالي', 'wallet', { go: 'finance.cashbox' })}
+        ${card(18, 'إجمالي أصل المبيعات', fmt(totalSales) + ' ج.م', 'مجموع سعر الجملة المسجل في العقود', 'up')}
+        ${card(19, 'أصل المبيعات بعد المقدم', fmt(afterDown) + ' ج.م', 'بعد خصم الدفعات المقدمة', 'doc')}
+        ${card(20, 'إجمالي مبيعات الكاش', '0 ج.م', 'كل المبيعات النقدية', 'wallet')}
       </div>`;
 
-    viewEl.querySelectorAll('[data-go]').forEach(b => b.onclick = () => {
-      const k = b.dataset.go;
+    viewEl.querySelectorAll('[data-go]').forEach(el => el.onclick = () => {
+      const k = el.dataset.go;
+      pendingInstFilter = el.dataset.filter || null;
       document.querySelectorAll('[data-key]').forEach(x => x.classList.toggle('active', x.dataset.key === k));
       render(k);
     });
@@ -2103,6 +2156,7 @@
       ['all', 'الكل', () => true],
       ['paidToday', 'تم تحصيله اليوم', r => r.paidToday],
       ['today', 'واجبة التحصيل', r => r.s.status === 'today' && r.s.totalDue > 0],
+      ['tomorrow', 'واجبة التحصيل غداً', r => r.i.dueDate === addDays(today, 1) && r.s.status !== 'paid'],
       ['upcoming', 'قيد الانتظار', r => r.s.status === 'upcoming'],
       ['overdue', 'متأخر', r => r.s.status === 'overdue'],
       ['partial', 'مسدد جزئياً', r => r.s.status === 'partial'],
