@@ -320,6 +320,35 @@
   .pf-avatar img { width:100%; height:100%; object-fit:cover; border-radius:22px; }
   .pf-cam { position:absolute; bottom:-6px; inset-inline-start:-6px; width:36px; height:36px; border-radius:12px; border:3px solid var(--panel); background:#10b981; color:#fff; display:grid; place-items:center; cursor:pointer; }
   .pf-cam svg { width:16px; height:16px; }
+
+  /* ===== العملاء ===== */
+  .seg-row { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:10px; }
+  .seg-lbl { color:var(--muted); font-size:13px; min-width:44px; }
+  .ftabs .on { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .hact { display:flex; gap:8px; flex-wrap:wrap; }
+  .cl-name { display:flex; align-items:center; gap:10px; }
+  .cl-name > div { display:flex; flex-direction:column; gap:4px; align-items:flex-start; }
+  .cl-ico { width:36px; height:36px; border-radius:50%; display:grid; place-items:center; background:rgba(14,165,233,.15); color:var(--accent); font-weight:800; font-size:13px; flex-shrink:0; }
+  .cl-contact, .cl-debt { display:flex; flex-direction:column; gap:3px; }
+  .cl-debt .green { color:#10b981; }
+  .cl-acts { display:flex; gap:6px; justify-content:center; }
+  .act { width:34px; height:34px; border-radius:10px; border:1px solid var(--line); background:var(--bg); cursor:pointer; display:grid; place-items:center; transition: transform .2s ease; }
+  .act svg { width:16px; height:16px; }
+  .act:hover { transform:translateY(-2px); }
+  .act.del { color:#f87171; } .act.edit { color:#f59e0b; } .act.file { color:#10b981; } .act.eye { color:#0ea5e9; }
+  .cl-facts { display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:12px; margin-top:10px; }
+  .cl-facts > div { background:var(--bg); border:1px solid var(--line); border-radius:12px; padding:10px; display:flex; flex-direction:column; gap:4px; }
+  .cl-facts span { color:var(--muted); font-size:12px; }
+  .form-page .form-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px 18px; }
+  .form-page label { display:flex; flex-direction:column; gap:6px; }
+  .form-page label > span { font-size:13px; color:var(--text); }
+  .form-page .wide-f { grid-column:1 / -1; }
+  .req { color:#f87171; } .opt { color:#f59e0b; font-style:normal; font-size:12px; }
+  .upload-box { margin-top:18px; border:2px dashed var(--line); border-radius:16px; padding:26px; text-align:center; display:flex; flex-direction:column; gap:6px; align-items:center; color:var(--muted); }
+  .upload-box.disabled { opacity:.7; }
+  .up-ico { width:48px; height:48px; border-radius:14px; background:rgba(16,185,129,.12); color:#10b981; display:grid; place-items:center; font-size:20px; }
+  .form-actions { justify-content:space-between; }
+  @media (max-width: 700px) { .form-page .form-grid { grid-template-columns:minmax(0,1fr); } }
   .logout { margin-top:auto; }
 
   /* عناصر الشاشات */
@@ -420,7 +449,7 @@
   import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
   import { getAuth, onAuthStateChanged, signOut, sendEmailVerification, sendPasswordResetEmail } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
   import { firebaseConfig } from './firebase-config.js';
-  import { getFirestore, collection, doc, getDoc, setDoc, getDocs, addDoc, writeBatch, updateDoc, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+  import { getFirestore, collection, doc, getDoc, setDoc, getDocs, addDoc, writeBatch, updateDoc, deleteDoc, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
   import { NAV, flatItems, findLabel } from './nav.js';
   import { parseContractForm, egp } from './contract-form.js';
   import { installmentStatus, applyPayment } from './installments.js';
@@ -428,7 +457,7 @@
   import { buildDates } from './calc.js';
   import { contractSummary } from './contract-summary.js';
   import { dashboardStats, collectionSeries, portfolio, addDays } from './dashboard.js';
-  import { validateClient } from './clients.js';
+  import { validateClient, clientRole } from './clients.js';
   import { validateProduct, marginOf, UNITS } from './products.js';
   import { validateMovement, balance, transferPair, signedQty, parseSerials, validateSerialIssue, serialState } from './stock.js';
   import { validateSupplier, validatePurchase, validateSupplierPayment, supplierDue } from './purchases.js';
@@ -2439,69 +2468,222 @@
   };
 
   // ===== العملاء والضامنين =====
+  async function loadClientsData() {
+    const [cl, cs, is] = await Promise.all([getDocs(collection(db, 'clients')), getDocs(collection(db, 'contracts')), getDocs(collection(db, 'installments'))]);
+    const clients = cl.docs.map(d => ({ id: d.id, ...d.data() }));
+    const contracts = cs.docs.map(d => ({ id: d.id, ...d.data() }));
+    const installments = is.docs.map(d => ({ id: d.id, ...d.data() }));
+    return { clients, contracts, installments };
+  }
+
   async function renderClients() {
     viewEl.innerHTML = '<p class="muted">جاري التحميل...</p>';
-    const cs = await getDocs(collection(db, 'clients'));
-    const rows = cs.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => a.name.localeCompare(b.name, 'ar'));
-    viewEl.innerHTML = `
-      <div class="toolbar">
-        <input id="cl-search" placeholder="ابحث بالاسم أو الموبايل" style="flex:1;max-width:320px">
-        <button class="btn-primary" id="cl-new" type="button">عميل جديد</button>
-      </div>
-      <div id="cl-form-box"></div>
-      <div class="table-wrap"><table>
-        <thead><tr><th>الاسم</th><th>الموبايل</th><th>الضامن</th><th>العنوان</th></tr></thead>
-        <tbody id="cl-body"></tbody></table></div>`;
+    const { clients, contracts, installments } = await loadClientsData();
+    const today = todayStr();
+    const info = new Map(clients.map(c => {
+      const mine = contracts.filter(k => k.clientId === c.id);
+      const sums = mine.map(k => contractSummary(k, installments.filter(i => i.contractId === k.id), today));
+      const outstanding = sums.reduce((s, x) => s + x.outstanding, 0);
+      const active = sums.filter(x => !x.closed).length;
+      const instCount = sums.reduce((s, x) => s + x.count, 0);
+      return [c.id, { c, mine, sums, outstanding, active, instCount, role: clientRole(c, clients, mine.length > 0) }];
+    }));
+    const rows = [...info.values()].sort((a, b) => a.c.name.localeCompare(b.c.name, 'ar'));
+    let type = 'all', hasC = 'all', query = '', openId = null;
+    const ROLE = { client: 'عميل', guarantor: 'ضامن', both: 'عميل وضامن' };
 
-    const draw = (q = '') => {
-      const term = q.trim();
-      const list = rows.filter(r => !term || r.name.includes(term) || (r.phone || '').includes(term));
+    viewEl.innerHTML = `
+      <div class="page-head">
+        <div>
+          <small class="muted">العملاء والشؤون القانونية</small>
+          <h2>قاعدة بيانات العملاء</h2>
+          <p>تابع المديونيات والعقود وحالة السداد لكل عميل.</p>
+          <span class="cbadge" id="cl-count" style="margin-top:10px">${rows.length} عميل</span>
+        </div>
+        <div class="hact">
+          <button class="btn-primary" id="cl-new" type="button">+ عميل جديد</button>
+          <button class="btn-small ghost" id="cl-csv" type="button">تصدير CSV</button>
+        </div>
+      </div>
+      <div class="toolbar">
+        <input id="cl-q" placeholder="ابحث بالاسم أو رقم الهاتف..." style="flex:1;min-width:220px">
+      </div>
+      <div class="seg-row">
+        <span class="seg-lbl">النوع</span>
+        <div class="ftabs" id="cl-type">
+          ${[['all','الكل'],['client','عملاء فقط'],['guarantor','ضامنين فقط'],['both','عميل وضامن معاً']].map(([k,l]) => `<button type="button" data-t="${k}">${l}</button>`).join('')}
+        </div>
+      </div>
+      <div class="seg-row">
+        <span class="seg-lbl">العقود</span>
+        <div class="ftabs" id="cl-has">
+          ${[['all','الكل'],['yes','له عقود'],['no','بدون عقود']].map(([k,l]) => `<button type="button" data-h="${k}">${l}</button>`).join('')}
+        </div>
+      </div>
+      <div class="table-wrap"><table>
+        <thead><tr><th>العميل</th><th>بيانات التواصل</th><th>العقود والديون</th><th>الإجراءات</th></tr></thead>
+        <tbody id="cl-body"></tbody></table></div>
+      <div id="cl-detail"></div>`;
+
+    const draw = () => {
+      const q = query.trim();
+      const list = rows.filter(r =>
+        (type === 'all' || r.role === type) &&
+        (hasC === 'all' || (hasC === 'yes' ? r.mine.length > 0 : r.mine.length === 0)) &&
+        (!q || r.c.name.includes(q) || (r.c.phone || '').includes(q)));
+      document.getElementById('cl-count').textContent = `${list.length} عميل`;
       document.getElementById('cl-body').innerHTML = list.length ? list.map(r => `<tr>
-          <td>${r.name}</td><td>${r.phone}</td>
-          <td>${r.guarantorName ? `${r.guarantorName} — ${r.guarantorPhone}` : '—'}</td>
-          <td>${r.address || '—'}</td></tr>`).join('')
-        : '<tr><td colspan="4" class="muted">مفيش عملاء</td></tr>';
+          <td><div class="cl-name"><span class="cl-ico">${initials(r.c.name)}</span><div><b>${r.c.name}</b><span class="tag">${r.c.code ? 'كود ' + r.c.code : ROLE[r.role]}</span></div></div></td>
+          <td><div class="cl-contact"><span>${r.c.phone || '—'}</span><small class="muted">${r.c.email || 'لا يوجد بريد'}</small></div></td>
+          <td><div class="cl-debt"><b>${fmt(r.outstanding)} ج.م متبقي</b><small class="muted">أقساط: ${r.instCount}</small><small class="green">${r.active} عقود نشطة</small></div></td>
+          <td><div class="cl-acts">
+            <button class="act del" data-del="${r.c.id}" title="حذف" type="button">${ACT.del}</button>
+            <button class="act edit" data-edit="${r.c.id}" title="تعديل" type="button">${ACT.edit}</button>
+            <button class="act file" data-file="${r.c.id}" title="العقود" type="button">${ACT.file}</button>
+            <button class="act eye" data-eye="${r.c.id}" title="التفاصيل" type="button">${ACT.eye}</button>
+          </div></td></tr>`).join('') : '<tr><td colspan="4"><div class="empty">مفيش عملاء مطابقين</div></td></tr>';
+      document.querySelectorAll('#cl-type button').forEach(b => b.classList.toggle('on', b.dataset.t === type));
+      document.querySelectorAll('#cl-has button').forEach(b => b.classList.toggle('on', b.dataset.h === hasC));
+      bindActs();
+      drawDetail();
     };
-    draw();
-    document.getElementById('cl-search').oninput = (e) => draw(e.target.value);
+
+    const drawDetail = () => {
+      const box = document.getElementById('cl-detail');
+      const r = openId && info.get(openId);
+      if (!r) { box.innerHTML = ''; return; }
+      box.innerHTML = `<div class="dpanel" style="margin-top:14px">
+        <div class="dpanel-h"><h4>${r.c.name}</h4><small class="muted">${ROLE[r.role]}${r.c.code ? ' · كود ' + r.c.code : ''}</small></div>
+        <div class="cl-facts">
+          <div><span>الموبايل</span><b>${r.c.phone || '—'}</b></div>
+          <div><span>الرقم القومي</span><b>${r.c.nationalId || '—'}</b></div>
+          <div><span>العنوان</span><b>${r.c.address || '—'}</b></div>
+          <div><span>الضامن</span><b>${r.c.guarantorName ? r.c.guarantorName + ' — ' + r.c.guarantorPhone : '—'}</b></div>
+          <div><span>الحد الائتماني</span><b>${r.c.creditLimit ? fmt(r.c.creditLimit) + ' ج.م' : 'بدون حد'}</b></div>
+        </div>
+        ${r.mine.length ? `<div class="table-wrap" style="margin-top:12px"><table>
+          <thead><tr><th>العقد</th><th>الجهاز</th><th>الإجمالي</th><th>المتبقي</th><th>الحالة</th></tr></thead>
+          <tbody>${r.mine.map((k, i) => `<tr><td>#${String(k.id).slice(0,6).toUpperCase()}</td><td>${k.device || '—'}</td><td>${fmt(k.totals?.totalAfterInterest || 0)}</td><td>${fmt(r.sums[i].outstanding)}</td><td>${r.sums[i].closed ? 'منتهي' : 'جاري'}</td></tr>`).join('')}</tbody></table></div>`
+          : '<p class="muted" style="margin-top:10px">مفيش عقود لهذا العميل.</p>'}
+      </div>`;
+    };
+
+    const bindActs = () => {
+      document.querySelectorAll('[data-eye]').forEach(b => b.onclick = () => { openId = openId === b.dataset.eye ? null : b.dataset.eye; drawDetail(); });
+      document.querySelectorAll('[data-file]').forEach(b => b.onclick = () => render('sales.invoices'));
+      document.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => renderClientForm(renderClients, info.get(b.dataset.edit).c));
+      document.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
+        const r = info.get(b.dataset.del);
+        if (r.mine.length) { alert('مينفعش تحذف عميل ليه عقود. اقفل العقود الأول أو سيبه.'); return; }
+        if (!confirm(`تحذف العميل ${r.c.name}؟`)) return;
+        try { await deleteDoc(doc(db, 'clients', r.c.id)); renderClients(); }
+        catch (err) { alert('مش قادر أحذف العميل. الحذف للأدمن بس.'); }
+      });
+    };
+
     document.getElementById('cl-new').onclick = () => renderClientForm(renderClients);
+    document.getElementById('cl-csv').onclick = () => {
+      const csv = toCSV(rows, [
+        { label: 'الاسم', get: r => r.c.name }, { label: 'الموبايل', get: r => r.c.phone || '' },
+        { label: 'البريد', get: r => r.c.email || '' }, { label: 'الدور', get: r => ROLE[r.role] },
+        { label: 'عدد العقود', get: r => r.mine.length }, { label: 'المتبقي', get: r => fmt(r.outstanding) },
+      ]);
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+      a.download = `sky-clients-${todayStr()}.csv`;
+      a.click();
+    };
+    document.getElementById('cl-q').oninput = (e) => { query = e.target.value; draw(); };
+    document.querySelectorAll('#cl-type button').forEach(b => b.onclick = () => { type = b.dataset.t; draw(); });
+    document.querySelectorAll('#cl-has button').forEach(b => b.onclick = () => { hasC = b.dataset.h; draw(); });
+    draw();
   }
 
-  function renderClientForm(onDone) {
-    const box = document.getElementById('cl-form-box');
-    box.innerHTML = `
-      <form class="card-form" id="cl-form" novalidate style="margin-bottom:16px">
-        <div class="grid">
-          <label>الاسم الكامل<input id="c-name"><small class="ferr" id="ce-name"></small></label>
-          <label>الموبايل<input id="c-phone" inputmode="tel"><small class="ferr" id="ce-phone"></small></label>
-          <label>العنوان<input id="c-address"></label>
-          <label>اسم الضامن<input id="c-guarantorName"><small class="ferr" id="ce-guarantorName"></small></label>
-          <label>موبايل الضامن<input id="c-guarantorPhone" inputmode="tel"><small class="ferr" id="ce-guarantorPhone"></small></label>
-          <label>ملاحظات<input id="c-notes"></label>
+  // صفحة كاملة: إضافة عميل أو تعديل
+  function renderClientForm(onDone, existing = null) {
+    const isEdit = !!existing;
+    const e = existing || {};
+    const nextCode = async () => {
+      const cs = await getDocs(collection(db, 'clients'));
+      return Math.max(0, ...cs.docs.map(d => d.data().code || 0)) + 1;
+    };
+    const fld = (label, id, value, opts = {}) => `
+      <label class="${opts.wide ? 'wide-f' : ''}">
+        <span>${label}${opts.req ? ' <b class="req">*</b>' : ''}${opts.opt ? ' <em class="opt">(اختياري)</em>' : ''}</span>
+        <input id="${id}" value="${String(value ?? '').replace(/"/g, '&quot;')}" placeholder="${opts.ph || ''}" ${opts.type ? `type="${opts.type}"` : ''} ${opts.dir ? `dir="${opts.dir}"` : ''}>
+        <small class="ferr" id="e-${id}"></small>
+      </label>`;
+
+    viewEl.innerHTML = `
+      <div class="page-head">
+        <div>
+          <small class="muted">العملاء والشؤون القانونية</small>
+          <h2>${isEdit ? 'تعديل بيانات العميل' : 'إضافة عميل جديد'}</h2>
+          <p>البيانات الأساسية للعميل والضامن، وهتظهر في العقود والتقارير.</p>
         </div>
-        <div class="actions">
-          <button class="btn-primary" id="c-save" type="button">حفظ العميل</button>
-          <button class="btn-small ghost" id="c-cancel" type="button">إلغاء</button>
-          <small id="c-msg" class="muted"></small>
+        <button class="btn-small ghost" id="cf-back" type="button">← العودة للعملاء</button>
+      </div>
+      <form class="card-form form-page" novalidate>
+        <div class="form-grid">
+          ${fld('الاسم بالكامل', 'cf-name', e.name, { req: true, ph: 'مثال: محمود القاضي' })}
+          ${fld('رقم الهاتف', 'cf-phone', e.phone, { req: true, ph: '01123456789', dir: 'ltr' })}
+          ${fld('الرقم القومي', 'cf-nationalId', e.nationalId, { opt: true, ph: '29001010123456', dir: 'ltr' })}
+          ${fld('البريد الإلكتروني', 'cf-email', e.email, { opt: true, ph: 'client@example.com', dir: 'ltr' })}
+          <label><span>كود العميل <em class="opt">(اختياري)</em></span><input id="cf-code" type="number" min="1" value="${e.code || ''}" placeholder="جاري الاقتراح..."><small class="muted">اقترحنا الكود التالي تلقائياً، وتقدر تغيّره.</small><small class="ferr" id="e-cf-code"></small></label>
+          ${fld('الحد الائتماني (ج.م)', 'cf-creditLimit', e.creditLimit != null ? e.creditLimit / 100 : '', { opt: true, ph: 'بدون حد', type: 'number', dir: 'ltr' })}
+          ${fld('اسم الضامن', 'cf-guarantorName', e.guarantorName, { opt: true, ph: 'اسم الضامن' })}
+          ${fld('موبايل الضامن', 'cf-guarantorPhone', e.guarantorPhone, { opt: true, ph: '01199998888', dir: 'ltr' })}
+          ${fld('العنوان بالتفصيل', 'cf-address', e.address, { opt: true, ph: 'المحافظة، المنطقة، الشارع', wide: true })}
+          ${fld('رابط الموقع (Google Maps)', 'cf-mapsUrl', e.mapsUrl, { opt: true, ph: 'https://maps.google.com/...', wide: true, dir: 'ltr' })}
+          <label class="wide-f"><span>ملاحظات العميل <em class="opt">(اختياري)</em></span><textarea id="cf-notes" rows="3" placeholder="أي تفاصيل إضافية...">${e.notes || ''}</textarea></label>
+        </div>
+
+        <div class="upload-box disabled">
+          <div class="up-ico">⬆</div>
+          <b>صورة البطاقة والمرفقات</b>
+          <small>متاحة مع الاشتراك. دلوقتي الحفظ بيكون بالبيانات بس.</small>
+        </div>
+
+        <div class="actions form-actions">
+          <button class="btn-primary" id="cf-save" type="button">${isEdit ? 'حفظ التعديلات' : 'حفظ البيانات'}</button>
+          <button class="btn-small ghost" id="cf-cancel" type="button">إلغاء</button>
+          <small id="cf-msg" class="muted"></small>
         </div>
       </form>`;
-    document.getElementById('c-cancel').onclick = () => { box.innerHTML = ''; };
-    document.getElementById('c-save').onclick = async () => {
-      const v = (k) => document.getElementById('c-' + k).value;
-      const r = validateClient({ name: v('name'), phone: v('phone'), address: v('address'),
-        guarantorName: v('guarantorName'), guarantorPhone: v('guarantorPhone'), notes: v('notes') });
-      document.querySelectorAll('[id^="ce-"]').forEach(e => e.textContent = '');
-      if (!r.ok) { for (const k in r.errors) document.getElementById('ce-' + k).textContent = r.errors[k]; return; }
-      const msg = document.getElementById('c-msg');
+
+    document.getElementById('cf-back').onclick = () => renderClients();
+    document.getElementById('cf-cancel').onclick = () => renderClients();
+    if (!isEdit) nextCode().then(n => { const el = document.getElementById('cf-code'); if (el && !el.value) el.value = n; });
+
+    document.getElementById('cf-save').onclick = async () => {
+      const v = (id) => document.getElementById(id).value;
+      document.querySelectorAll('.ferr').forEach(x => x.textContent = '');
+      const r = validateClient({
+        name: v('cf-name'), phone: v('cf-phone'), nationalId: v('cf-nationalId'), email: v('cf-email'),
+        code: v('cf-code'), creditLimit: v('cf-creditLimit'), address: v('cf-address'), mapsUrl: v('cf-mapsUrl'),
+        guarantorName: v('cf-guarantorName'), guarantorPhone: v('cf-guarantorPhone'), notes: v('cf-notes'),
+      });
+      if (!r.ok) {
+        for (const k in r.errors) { const el = document.getElementById('e-cf-' + k); if (el) el.textContent = r.errors[k]; }
+        document.getElementById('cf-msg').textContent = 'راجع الحقول المكتوبة بالأحمر';
+        return;
+      }
+      const msg = document.getElementById('cf-msg');
       msg.textContent = 'جاري الحفظ...';
       try {
-        await addDoc(collection(db, 'clients'), { ...r.client, createdBy: auth.currentUser?.uid || null, createdAt: serverTimestamp() });
+        if (isEdit) await updateDoc(doc(db, 'clients', existing.id), { ...r.client, updatedBy: who(), updatedAt: serverTimestamp() });
+        else await addDoc(collection(db, 'clients'), { ...r.client, createdBy: who(), createdAt: serverTimestamp() });
         onDone();
-      } catch (err) {
-        msg.textContent = 'مش قادر أحفظ العميل دلوقتي';
-      }
+      } catch (err) { msg.textContent = 'مش قادر أحفظ العميل دلوقتي'; }
     };
   }
+
+  const ACT = {
+    del: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg>',
+    edit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg>',
+    file: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 2h9l4 4v16H6z"/><path d="M9 13h7M9 17h7"/></svg>',
+    eye: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
+  };
 
   // ===== الأقساط والتحصيل =====
   async function loadAll() {

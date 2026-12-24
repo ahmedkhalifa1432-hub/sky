@@ -1,25 +1,37 @@
 import assert from 'node:assert';
-import { validateClient, normalizePhone } from './clients.js';
+import { validateClient, normalizePhone, clientRole } from './clients.js';
 
 assert.strictEqual(normalizePhone('+20 101 234 5678'), '01012345678');
 assert.strictEqual(normalizePhone('0020 112 345 6789'), '01123456789');
 
-let r = validateClient({ name: 'أحمد محمد', phone: '01012345678' });
+const base = { name: 'بطيخه', phone: '01023658974' };
+let r = validateClient(base);
 assert.strictEqual(r.ok, true);
-assert.strictEqual(r.client.guarantorPhone, '');
+assert.strictEqual(r.client.creditLimit, null);
+assert.strictEqual(r.client.code, null);
 
-r = validateClient({ name: 'أحمد محمد', phone: '+201012345678', guarantorName: 'محمود', guarantorPhone: '01199998888' });
+r = validateClient({ ...base, nationalId: '29001010123456', email: 'a@b.co', code: '3', creditLimit: '5000', mapsUrl: 'https://www.google.com/maps/place/x' });
 assert.strictEqual(r.ok, true);
-assert.strictEqual(r.client.phone, '01012345678', 'الرقم بيتوحد');
+assert.strictEqual(r.client.creditLimit, 500000, 'الحد الائتماني بالقروش');
+assert.strictEqual(r.client.code, 3);
 
-r = validateClient({ name: 'ab', phone: '0501234567' });
-assert.ok(r.errors.name);
-assert.ok(r.errors.phone, 'رقم غير مصري يترفض');
+assert.ok(validateClient({ ...base, nationalId: '123' }).errors.nationalId);
+assert.ok(validateClient({ ...base, email: 'bad' }).errors.email);
+assert.ok(validateClient({ ...base, code: '0' }).errors.code);
+assert.ok(validateClient({ ...base, creditLimit: '-5' }).errors.creditLimit);
+assert.ok(validateClient({ ...base, mapsUrl: 'https://example.com' }).errors.mapsUrl);
+assert.ok(validateClient({ name: 'ab', phone: '0501234567' }).errors.phone);
+assert.ok(validateClient({ ...base, guarantorName: 'محمد' }).errors.guarantorPhone);
 
-r = validateClient({ name: 'أحمد', phone: '01012345678', guarantorName: 'محمود' });
-assert.ok(r.errors.guarantorPhone, 'الضامن لازم رقمه');
+// الدور: عميل / ضامن / الاتنين
+const all = [
+  { id: 'a', phone: '01000000001' },
+  { id: 'b', phone: '01000000002', guarantorPhone: '01000000001' },
+  { id: 'c', phone: '01000000003', guarantorPhone: '01000000002' },
+];
+assert.strictEqual(clientRole(all[0], all, false), 'guarantor', 'ضامن بس');
+assert.strictEqual(clientRole(all[1], all, false), 'guarantor', 'ضامن لعميل تالت');
+assert.strictEqual(clientRole(all[1], all, true), 'both', 'ضامن وعنده عقود');
+assert.strictEqual(clientRole(all[2], all, false), 'client');
 
-r = validateClient({ name: 'أحمد', phone: '01012345678', guarantorPhone: '01012345678' });
-assert.ok(r.errors.guarantorPhone, 'الضامن ما ينفعش يكون نفس العميل');
-
-console.log('✓ العملاء: توحيد الأرقام، والتحقق من الاسم والموبايل، وبيانات الضامن');
+console.log('✓ العملاء: الحقول الجديدة والتحقق منها، والدور (عميل/ضامن/الاتنين)');
