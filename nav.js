@@ -59,6 +59,7 @@ export const NAV = [
     { key: 'company.branches', label: 'الفروع' },
   ]},
   { key: 'settings', label: 'الإعدادات', icon: 'gear', children: [
+    { key: 'settings.profile', label: 'الملف الشخصي' },
     { key: 'settings.general', label: 'الإعدادات' },
     { key: 'settings.whatsapp', label: 'تذكيرات واتساب' },
     { key: 'settings.sms', label: 'رسائل SMS' },

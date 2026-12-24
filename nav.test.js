@@ -5,7 +5,7 @@ assert.strictEqual(NAV.length, 12, 'عدد المجموعات لازم 12');
 const expectedGroups = ['الرئيسية','العملاء والشؤون القانونية','المبيعات','المشتريات والموردين','المنتجات','المخازن والمخزون','المالية والخزينة','الحسابات','الأصول الثابتة','التقارير','إدارة الشركة','الإعدادات'];
 assert.deepStrictEqual(NAV.map(g => g.label), expectedGroups, 'ترتيب المجموعات');
 
-const expectedCounts = [0,2,3,4,2,9,3,6,2,2,4,4];
+const expectedCounts = [0,2,3,4,2,9,3,6,2,2,4,5];
 assert.deepStrictEqual(NAV.map(g => g.children ? g.children.length : 0), expectedCounts, 'عدد الفروع في كل مجموعة');
 
 const keys = flatItems().map(i => i.key);
