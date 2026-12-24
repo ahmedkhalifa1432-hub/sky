@@ -148,6 +148,78 @@
   @media (max-width: 380px) {
     .kpis, .dstats { grid-template-columns:minmax(0,1fr); }
   }
+
+  /* ===== العقود ===== */
+  .ftabs { display:flex; gap:8px; flex-wrap:wrap; margin:10px 0 14px; }
+  .ftabs button { padding:8px 14px; border-radius:999px; border:1px solid var(--line); background:var(--panel); color:var(--muted); font:inherit; cursor:pointer; transition: all .2s ease; }
+  .ftabs button span { opacity:.7; margin-inline-start:4px; }
+  .ftabs button.on { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .ccards { display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:14px; }
+  .ccard { position:relative; background:var(--panel); border:1px solid var(--line); border-radius:18px; padding:18px; display:flex; flex-direction:column; gap:12px; animation: rise .45s ease both; transition: transform .2s ease, border-color .2s ease; }
+  .ccard:hover { transform:translateY(-2px); border-color:rgba(14,165,233,.35); }
+  .cbadge { display:inline-block; padding:3px 10px; border-radius:999px; font-size:12px; font-weight:700; background:rgba(14,165,233,.14); color:var(--accent); }
+  .cbadge.ok { background:rgba(16,185,129,.14); color:#10b981; }
+  .cbadge.bad { background:rgba(248,113,113,.14); color:#f87171; }
+  .cbadge.mute { background:rgba(148,163,184,.16); color:var(--muted); }
+  .ccard > .cbadge { position:absolute; top:14px; inset-inline-end:14px; }
+  .ctop { display:flex; gap:12px; align-items:center; padding-inline-end:70px; }
+  .ctop > div { display:flex; flex-direction:column; gap:2px; min-width:0; }
+  .ctop b { font-size:16px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .cico { width:42px; height:42px; border-radius:12px; display:grid; place-items:center; background:rgba(16,185,129,.14); color:#10b981; flex-shrink:0; }
+  .cico svg { width:20px; height:20px; }
+  .ctags { display:flex; gap:6px; flex-wrap:wrap; }
+  .tag { font-size:12px; padding:3px 9px; border-radius:8px; background:var(--bg); border:1px solid var(--line); color:var(--muted); }
+  .cgrid { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .cgrid > div { background:var(--bg); border:1px solid var(--line); border-radius:12px; padding:9px; display:flex; flex-direction:column; gap:3px; }
+  .cgrid span, .cprog span { font-size:12px; color:var(--muted); }
+  .cgrid b { font-size:14px; }
+  .cgrid .red b { color:#f87171; }
+  .cgrid .green b { color:#10b981; }
+  .cprog { display:flex; justify-content:space-between; font-size:12px; }
+  .bar.dark { background:var(--line); }
+  .cnext { display:flex; justify-content:space-between; align-items:flex-end; gap:8px; }
+  .cnext > div { display:flex; flex-direction:column; gap:2px; }
+  .cnext span { font-size:12px; color:var(--muted); }
+  .cactions { display:flex; gap:8px; margin-top:auto; }
+  .cactions button { flex:1; }
+  .hact { display:flex; gap:8px; flex-wrap:wrap; align-items:flex-start; }
+  .cdet { display:grid; grid-template-columns:320px minmax(0,1fr); gap:14px; align-items:start; }
+  .cdet-side { display:flex; flex-direction:column; gap:14px; }
+  .kv { display:flex; justify-content:space-between; gap:10px; padding:9px 0; border-bottom:1px solid var(--line); font-size:14px; }
+  .kv:last-child { border-bottom:0; }
+  .kv span { color:var(--muted); }
+  .kv b { text-align:end; }
+  .kpis4 { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; }
+  .kpis4 .kpi { border-inline-start:3px solid var(--line); }
+  .kpis4 .kpi.ok { border-inline-start-color:#10b981; }
+  .kpis4 .kpi.bad { border-inline-start-color:#f87171; }
+  .kpis4 .kpi.warn { border-inline-start-color:#f59e0b; }
+  @media (max-width: 980px) {
+    .cdet { grid-template-columns:minmax(0,1fr); }
+    .kpis4 { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  }
+  @media (max-width: 600px) {
+    .ccards { grid-template-columns:minmax(0,1fr); }
+    .ctop { padding-inline-end:0; }
+    .ccard > .cbadge { position:static; align-self:flex-start; }
+  }
+
+  /* ===== الأقساط ===== */
+  .kpis5 { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:12px; margin-top:14px; }
+  .kpis5 .kpi { border-top:3px solid var(--line); }
+  .kpis5 .kpi.ok { border-top-color:#10b981; }
+  .kpis5 .kpi.bad { border-top-color:#f87171; }
+  .info-banner { margin:14px 0; padding:14px 16px; border-radius:14px; background:rgba(14,165,233,.08); border:1px solid rgba(14,165,233,.3); display:flex; flex-direction:column; gap:4px; }
+  .info-banner small { color:var(--muted); }
+  .empty { text-align:center; color:var(--muted); padding:36px 12px; }
+  @media (max-width: 1100px) { .kpis5 { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+  @media (max-width: 600px) { .kpis5 { grid-template-columns:minmax(0,1fr); } }
+
+  .warn-banner { background:rgba(245,158,11,.08); border-color:rgba(245,158,11,.4); }
+  .filterbar { display:grid; grid-template-columns:minmax(0,2fr) minmax(0,1fr) auto; gap:12px; align-items:end; background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:14px; margin-bottom:14px; }
+  .filterbar label { display:flex; flex-direction:column; gap:6px; font-size:13px; color:var(--muted); }
+  .filterbar .btn-primary { height:44px; }
+  @media (max-width: 700px) { .filterbar { grid-template-columns:minmax(0,1fr); } }
   .logout { margin-top:auto; }
 
   /* عناصر الشاشات */
@@ -309,7 +381,7 @@
     else if (key === 'finance.cashbox') renderCashbox();
     else if (key === 'finance.vouchers') renderVouchers();
     else if (key === 'finance.expenses') renderExpenses();
-    else if (key === 'sales.returns') renderSalesReturn();
+    else if (key === 'sales.returns') renderSalesReturnsList();
     else if (key === 'accounting.chart') renderChart();
     else if (key === 'accounting.journal') renderJournal();
     else if (key === 'accounting.reports') renderReports();
@@ -330,7 +402,7 @@
     else if (key === 'settings.companyType') renderCompanyType();
     else if (key === 'purchases.returns') renderPurchaseReturn();
     else if (key === 'products.categories') renderCategories();
-    else if (key === 'sales.invoices') { renderContractForm(); }
+    else if (key === 'sales.invoices') { renderContractsIndex(); }
     else if (key === 'sales.installments') renderInstallments();
     else viewEl.innerHTML = `<div class="empty">قسم "${findLabel(key)}" تحت الإنشاء</div>`;
     document.querySelectorAll('[data-key]').forEach(b => {
@@ -456,7 +528,6 @@
     });
     document.getElementById('f-startDate').value = new Date().toISOString().slice(0, 10);
     recalc();
-    loadContractList();
     document.getElementById('save-contract').onclick = async () => {
       const r = recalc();
       const msg = document.getElementById('save-msg');
@@ -588,40 +659,163 @@
   }
   function hasPaymentsLocal(installments) { return installments.some(i => (i.paidAmount || 0) > 0); }
 
+  // ===== العقود (الفواتير): قائمة بكروت + تفاصيل بعمودين =====
+  const FREQ_AR = { daily: 'يومي', weekly: 'أسبوعي', monthly: 'شهري', quarterly: 'ربع سنوي', semiannual: 'نصف سنوي', annual: 'سنوي' };
+  const shortId = (id) => '#' + String(id).slice(0, 6).toUpperCase();
+
+  async function renderContractsIndex() {
+    viewEl.innerHTML = '<p class="muted">جاري التحميل...</p>';
+    const { contracts, installments } = await loadAll();
+    const today = todayStr();
+    const rows = [...contracts.values()].map(c => {
+      const sm = contractSummary(c, installments, today);
+      const status = sm.closed ? 'closed' : sm.overdueCount > 0 ? 'late' : 'open';
+      const next = sm.rows.find(r => r.status !== 'paid') || null;
+      const total = c.totals?.totalAfterInterest || 0;
+      const pct = total ? Math.min(100, Math.round(sm.paid / total * 100)) : 0;
+      return { c, sm, status, next, total, pct };
+    }).sort((a, b) => (b.c.createdAt?.seconds || 0) - (a.c.createdAt?.seconds || 0));
+    const counts = { all: rows.length, open: 0, late: 0, closed: 0 };
+    rows.forEach(r => counts[r.status]++);
+    let filter = 'all', query = '';
+
+    viewEl.innerHTML = `
+      <div class="page-head">
+        <div>
+          <small class="muted">المبيعات</small>
+          <h2>إدارة العقود</h2>
+          <p>تابع العقود النشطة، الأقساط الشهرية، وحالات التأخير.</p>
+        </div>
+        <button class="btn-primary" id="ci-new" type="button">+ عقد جديد</button>
+      </div>
+      <div class="toolbar">
+        <input id="ci-q" placeholder="ابحث باسم العميل أو الجهاز أو رقم العقد" style="flex:1;min-width:220px">
+      </div>
+      <div class="ftabs" id="ci-tabs">
+        ${[['all','الكل'],['open','جاري'],['late','متأخر'],['closed','منتهي']].map(([k,l]) => `<button type="button" data-f="${k}">${l} <span>${counts[k]}</span></button>`).join('')}
+      </div>
+      <div class="ccards" id="ci-list"></div>`;
+
+    const draw = () => {
+      const q = query.trim();
+      const list = rows.filter(r => (filter === 'all' || r.status === filter) &&
+        (!q || (r.c.customerName || '').includes(q) || (r.c.device || '').includes(q) || shortId(r.c.id).includes(q.toUpperCase())));
+      const cls = { open: 'ok', late: 'bad', closed: 'mute' };
+      const lbl = { open: 'جاري', late: 'متأخر', closed: 'منتهي' };
+      document.getElementById('ci-list').innerHTML = list.length ? list.map(r => `
+        <div class="ccard" ${''}>
+          <span class="cbadge ${cls[r.status]}">${lbl[r.status]}</span>
+          <div class="ctop">
+            <span class="cico">${ICONS_DASH.doc}</span>
+            <div><small class="muted">عقد ${shortId(r.c.id)}</small><b>${r.c.customerName || '—'}</b><small>${r.c.device || ''}</small></div>
+          </div>
+          <div class="ctags"><span class="tag">تقسيط</span><span class="tag">${FREQ_AR[r.c.frequency] || r.c.frequency}</span><span class="tag">${r.c.installmentCount || r.sm.count} قسط</span></div>
+          <div class="cgrid">
+            <div><span>الإجمالي</span><b>${fmt(r.total)} ج.م</b></div>
+            <div class="red"><span>المتبقي</span><b>${fmt(r.sm.outstanding)} ج.م</b></div>
+            <div class="green"><span>المحصّل</span><b>${fmt(r.sm.paid)} ج.م</b></div>
+            <div><span>أول قسط</span><b>${r.c.startDate || '—'}</b></div>
+          </div>
+          <div class="cprog"><span>نسبة السداد</span><b>${r.pct}%</b></div>
+          <div class="bar dark"><i style="width:${r.pct}%"></i></div>
+          <div class="cnext">
+            <div><span>القسط القادم</span><b>${r.next ? fmt(r.next.totalDue) + ' ج.م' : '—'}</b></div>
+            <small class="muted">${r.next ? r.next.dueDate : 'تم السداد بالكامل'}</small>
+          </div>
+          <div class="cactions">
+            <button class="btn-small ghost" data-open="${r.c.id}" type="button">التفاصيل</button>
+            <button class="btn-primary" data-open="${r.c.id}" type="button">تحصيل</button>
+          </div>
+        </div>`).join('') : '<div class="empty">مفيش عقود مطابقة</div>';
+      document.querySelectorAll('#ci-tabs button').forEach(b => b.classList.toggle('on', b.dataset.f === filter));
+      document.querySelectorAll('[data-open]').forEach(b => b.onclick = () => renderContractDetails(b.dataset.open));
+    };
+    document.getElementById('ci-new').onclick = () => renderContractForm();
+    document.querySelectorAll('#ci-tabs button').forEach(b => b.onclick = () => { filter = b.dataset.f; draw(); });
+    document.getElementById('ci-q').oninput = (e) => { query = e.target.value; draw(); };
+    draw();
+  }
+
   async function renderContractDetails(contractId) {
     viewEl.innerHTML = '<p class="muted">جاري التحميل...</p>';
     const { contracts, installments } = await loadAll();
     const c = contracts.get(contractId);
     if (!c) { viewEl.innerHTML = '<p class="muted">العقد ده مش موجود</p>'; return; }
     const sm = contractSummary(c, installments, todayStr());
+    const cl = (await getDocs(collection(db, 'clients'))).docs.map(d => ({ id: d.id, ...d.data() })).find(x => x.id === c.clientId) || {};
+    const t = c.terms || {};
+    const total = c.totals?.totalAfterInterest || 0;
+    const status = sm.closed ? ['منتهي', 'mute'] : sm.overdueCount > 0 ? ['متأخر', 'bad'] : ['جاري', 'ok'];
+    const kv = (k, v) => `<div class="kv"><span>${k}</span><b>${v}</b></div>`;
+    const interestTxt = t.interestType === 'percent' ? (t.interestValue || 0) + ' %' : t.interestType === 'fixed' ? fmt(Math.round((t.interestValue || 0) * 100)) + ' ج.م' : 'بدون';
     viewEl.innerHTML = `
-      <button class="btn-small ghost" id="back-contracts" type="button">رجوع للعقود</button>
-      <button class="btn-small" id="edit-contract" type="button" style="margin-inline-start:8px">تعديل العقد</button>
-      <h2 style="margin:14px 0 4px">${c.customerName} — ${c.device}</h2>
-      <p class="muted">${sm.closed ? 'العقد مقفول' : 'العقد مفتوح'} · ${sm.count} قسط · أول قسط ${c.startDate}</p>
-      <div class="kpis">
-        <div class="kpi"><span>المسدد</span><b>${fmt(sm.paid)}</b></div>
-        <div class="kpi"><span>المتبقي من الأقساط</span><b>${fmt(sm.outstanding)}</b></div>
-        <div class="kpi"><span>غرامات مستحقة</span><b>${fmt(sm.fines)}</b></div>
-        <div class="kpi"><span>المستحق الآن</span><b>${fmt(sm.totalDue)}</b></div>
-        <div class="kpi"><span>أقساط متأخرة</span><b>${sm.overdueCount}</b></div>
+      <div class="page-head">
+        <div>
+          <small class="muted">المبيعات ← العقود</small>
+          <h2>تفاصيل العقد ${shortId(c.id)}</h2>
+          <p>${c.customerName || ''} — ${c.device || ''}</p>
+          <div class="ctags" style="margin-top:10px"><span class="cbadge ${status[1]}">${status[0]}</span><span class="tag">تقسيط</span><span class="tag">${FREQ_AR[c.frequency] || c.frequency}</span></div>
+        </div>
+        <div class="hact">
+          <button class="btn-small ghost" id="back-contracts" type="button">رجوع للعقود</button>
+          <button class="btn-small" id="edit-contract" type="button">تعديل العقد</button>
+        </div>
       </div>
-      <div class="table-wrap" style="margin-top:14px"><table>
-        <thead><tr><th>القسط</th><th>تاريخ الاستحقاق</th><th>القسط</th><th>المسدد</th><th>الحالة</th><th>غرامة</th><th>المستحق الآن</th><th></th></tr></thead>
-        <tbody>${sm.rows.map(r => `<tr>
-          <td>${r.number}</td><td>${r.dueDate}</td><td>${fmt(r.amount)}</td><td>${fmt(r.paidAmount || 0)}</td>
-          <td>${STATUS_AR[r.status]}</td><td>${fmt(r.fine)}</td><td><b>${fmt(r.totalDue)}</b></td>
-          <td>${r.status === 'paid' ? '' : `<button class="btn-small" data-collect="${r.id}" data-due="${r.totalDue}">تحصيل</button>`}</td>
-        </tr>`).join('')}</tbody></table></div>
-      <p class="muted" id="cd-msg"></p>`;
-    document.getElementById('back-contracts').onclick = () => renderContractForm();
+
+      <div class="cdet">
+        <aside class="cdet-side">
+          <div class="dpanel">
+            <h4>بيانات العميل</h4>
+            ${kv('الاسم', c.customerName || '—')}
+            ${kv('الموبايل', cl.phone || '—')}
+            ${kv('الضامن', cl.guarantorName || '—')}
+            ${kv('موبايل الضامن', cl.guarantorPhone || '—')}
+          </div>
+          <div class="dpanel">
+            <h4>ملخص العقد</h4>
+            ${kv('سعر الجهاز', fmt(c.totals?.cashPrice || 0) + ' ج.م')}
+            ${kv('المقدم', fmt(c.totals?.downPayment || 0) + ' ج.م')}
+            ${kv('المبلغ المطلوب تمويله', fmt(c.totals?.financed || 0) + ' ج.م')}
+            ${kv('الفائدة', interestTxt)}
+            ${kv('مبلغ الفائدة', fmt(c.totals?.interest || 0) + ' ج.م')}
+            ${kv('الإجمالي بعد الفائدة', fmt(total) + ' ج.م')}
+            ${kv('عدد الأقساط', sm.count)}
+            ${kv('فترة السماح', (t.graceDays || 0) + ' يوم')}
+            ${kv('الغرامة', t.fineType && t.fineType !== 'none' ? (t.fineType === 'percent' ? (t.fineValue || 0) + ' %' : fmt(Math.round((t.fineValue || 0) * 100)) + ' ج.م') + ' / ' + (FREQ_AR[t.finePeriod] || '') : 'بدون')}
+            ${kv('تاريخ أول قسط', c.startDate || '—')}
+          </div>
+        </aside>
+
+        <section class="cdet-main">
+          <div class="kpis4">
+            <div class="kpi ok"><span>إجمالي المحصّل</span><b>${fmt(sm.paid)} ج.م</b></div>
+            <div class="kpi bad"><span>المبلغ المتبقي</span><b>${fmt(sm.outstanding)} ج.م</b><small>${sm.count - sm.rows.filter(r => r.status === 'paid').length} قسط متبقي</small></div>
+            <div class="kpi warn"><span>غرامات مستحقة</span><b>${fmt(sm.fines)} ج.م</b></div>
+            <div class="kpi"><span>المستحق الآن</span><b>${fmt(sm.totalDue)} ج.م</b><small>${sm.overdueCount} قسط متأخر</small></div>
+          </div>
+
+          <div class="dpanel" style="margin-top:14px">
+            <div class="dpanel-h"><h4>جدول الأقساط</h4></div>
+            <div class="table-wrap"><table>
+              <thead><tr><th>القسط</th><th>تاريخ الاستحقاق</th><th>المبلغ</th><th>المسدد</th><th>الغرامة</th><th>المستحق</th><th>الحالة</th><th></th></tr></thead>
+              <tbody>${sm.rows.map(r => `<tr>
+                <td>${r.number}</td><td>${r.dueDate}</td><td>${fmt(r.amount)}</td><td>${fmt(r.paidAmount || 0)}</td>
+                <td>${fmt(r.fine)}</td><td><b>${fmt(r.totalDue)}</b></td>
+                <td><span class="cbadge ${r.status === 'paid' ? 'ok' : r.status === 'overdue' ? 'bad' : 'mute'}">${STATUS_AR[r.status]}</span></td>
+                <td>${r.status === 'paid' ? '' : `<button class="btn-small" data-collect="${r.id}" data-due="${r.totalDue}">تحصيل</button>`}</td>
+              </tr>`).join('')}</tbody></table></div>
+            <p class="muted" id="cd-msg"></p>
+          </div>
+        </section>
+      </div>`;
+
+    document.getElementById('back-contracts').onclick = () => renderContractsIndex();
     document.getElementById('edit-contract').onclick = () => renderContractEdit(c, installments, contractId);
     viewEl.querySelectorAll('[data-collect]').forEach(b => b.onclick = () => {
       const inst = installments.find(x => x.id === b.dataset.collect);
       collectInstallment(inst, Number(b.dataset.due), () => renderContractDetails(contractId), document.getElementById('cd-msg'));
     });
   }
-
 
   // ===== الرئيسية =====
   async function renderDashboard() {
@@ -1247,6 +1441,66 @@
 
 
   // ===== المرتجعات =====
+  // ===== قائمة مرتجعات المبيعات =====
+  async function renderSalesReturnsList() {
+    viewEl.innerHTML = '<p class="muted">جاري التحميل...</p>';
+    const [rets, cs, ps] = await Promise.all(['salesReturns','contracts','products'].map(async n => (await getDocs(collection(db, n))).docs.map(d => ({ id: d.id, ...d.data() }))));
+    const cmap = new Map(cs.map(c => [c.id, c]));
+    const pmap = new Map(ps.map(p => [p.id, p]));
+    const shortId = (id) => '#' + String(id).slice(0, 6).toUpperCase();
+    const rows = rets.map(r => ({ ...r, status: r.status || 'approved' }))
+      .sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+    let status = 'all', query = '';
+    const STAT = { approved: ['معتمد', 'ok'], draft: ['مسودة', 'mute'] };
+
+    viewEl.innerHTML = `
+      <div class="page-head">
+        <div>
+          <small class="muted">المبيعات</small>
+          <h2>مرتجعات المبيعات</h2>
+          <p>مرتجعات الكاش والأجل والتقسيط مع قرار مالي موثق لكل مستند.</p>
+          <span class="cbadge" id="rt-count" style="margin-top:10px">${rows.length} مستند</span>
+        </div>
+        <button class="btn-primary" id="rt-new" type="button">+ مرتجع جديد</button>
+      </div>
+      <div class="info-banner warn-banner"><b>المرتجع بيعيد الصنف للمخزن، ويسجل الرد النقدي كسند صرف.</b><small>كل مرتجع بيتسجل نهائياً، ومفيش تعديل بعد الحفظ. لو فيه خطأ، سجّل مرتجع عكسي بدل التعديل.</small></div>
+      <div class="filterbar">
+        <label>البحث<input id="rt-q" placeholder="رقم المرتجع أو العقد أو اسم العميل"></label>
+        <label>الحالة<select id="rt-status"><option value="all">كل الحالات</option><option value="draft">مسودة</option><option value="approved">معتمد</option></select></label>
+        <button class="btn-primary" id="rt-go" type="button">بحث</button>
+      </div>
+      <div class="table-wrap"><table>
+        <thead><tr><th>المرتجع</th><th>العقد والعميل</th><th>النوع</th><th>التسوية</th><th>التاريخ</th><th>الحالة</th></tr></thead>
+        <tbody id="rt-body"></tbody></table></div>`;
+
+    const draw = () => {
+      const q = query.trim();
+      const list = rows.filter(r => (status === 'all' || r.status === status) &&
+        (!q || shortId(r.id).includes(q.toUpperCase()) || shortId(r.contractId).includes(q.toUpperCase()) || (cmap.get(r.contractId)?.customerName || '').includes(q)));
+      document.getElementById('rt-body').innerHTML = list.length ? list.map(r => {
+        const c = cmap.get(r.contractId) || {};
+        const p = pmap.get(r.productId) || {};
+        return `<tr>
+          <td>${shortId(r.id)}</td>
+          <td><b>${c.customerName || '—'}</b><br><small class="muted">عقد ${shortId(r.contractId)}</small></td>
+          <td>${p.name || 'صنف'} × ${r.qty}</td>
+          <td>${r.refund ? fmt(r.refund) + ' ج.م رد نقدي' : 'بدون رد نقدي'}</td>
+          <td>${r.date || '—'}</td>
+          <td><span class="cbadge ${STAT[r.status][1]}">${STAT[r.status][0]}</span></td>
+        </tr>`;
+      }).join('') : `<tr><td colspan="6"><div class="empty">لا توجد مرتجعات مبيعات حتى الآن.</div></td></tr>`;
+      document.getElementById('rt-count').textContent = `${list.length} مستند`;
+    };
+    document.getElementById('rt-new').onclick = () => renderSalesReturn();
+    document.getElementById('rt-go').onclick = () => {
+      status = document.getElementById('rt-status').value;
+      query = document.getElementById('rt-q').value;
+      draw();
+    };
+    document.getElementById('rt-q').onkeydown = (e) => { if (e.key === 'Enter') document.getElementById('rt-go').click(); };
+    draw();
+  }
+
   async function renderSalesReturn() {
     viewEl.innerHTML = '<p class="muted">جاري التحميل...</p>';
     const [st, cs] = await Promise.all([loadStock(), getDocs(collection(db, 'contracts'))]);
@@ -1835,43 +2089,95 @@
   async function renderInstallments(filter = 'all') {
     viewEl.innerHTML = '<p class="muted">جاري التحميل...</p>';
     const { contracts, installments } = await loadAll();
+    const pays = (await getDocs(collection(db, 'payments'))).docs.map(d => d.data());
     const today = todayStr();
-    const rows = installments.map(i => {
+    const st = dashboardStats({ contracts: [...contracts.values()], installments, payments: pays }, today);
+    const all = installments.map(i => {
       const c = contracts.get(i.contractId) || {};
-      const st = installmentStatus(i, c.terms || {}, today);
-      return { i, c, st };
-    }).filter(r => filter === 'all' ? true : r.st.status === filter)
-      .sort((a, b) => a.i.dueDate.localeCompare(b.i.dueDate));
+      const s = installmentStatus(i, c.terms || {}, today);
+      const paidToday = pays.some(p => p.installmentId === i.id && p.date === today);
+      return { i, c, s, paidToday };
+    }).sort((x, y) => x.i.dueDate.localeCompare(y.i.dueDate));
+
+    const TABS = [
+      ['all', 'الكل', () => true],
+      ['paidToday', 'تم تحصيله اليوم', r => r.paidToday],
+      ['today', 'واجبة التحصيل', r => r.s.status === 'today' && r.s.totalDue > 0],
+      ['upcoming', 'قيد الانتظار', r => r.s.status === 'upcoming'],
+      ['overdue', 'متأخر', r => r.s.status === 'overdue'],
+      ['partial', 'مسدد جزئياً', r => r.s.status === 'partial'],
+      ['paid', 'مدفوع', r => r.s.status === 'paid'],
+    ];
+    let active = TABS.some(t => t[0] === filter) ? filter : 'all';
+    let query = '';
+    const shortId = (id) => '#' + String(id).slice(0, 6).toUpperCase();
+    const STAT = { paid: ['مدفوع', 'ok'], partial: ['مسدد جزئياً', 'mute'], overdue: ['متأخر', 'bad'], today: ['واجب اليوم', 'warn'], upcoming: ['قيد الانتظار', 'mute'] };
 
     viewEl.innerHTML = `
-      <div class="toolbar">
-        <select id="inst-filter">
-          ${[['all','الكل'],['overdue','متأخر'],['today','مستحق اليوم'],['upcoming','بالانتظار'],['partial','مسدد جزئياً'],['paid','مسدد']]
-            .map(([v,l]) => `<option value="${v}" ${v===filter?'selected':''}>${l}</option>`).join('')}
-        </select>
-        <span class="muted">${rows.length} قسط</span>
+      <div class="page-head">
+        <div>
+          <small class="muted">المبيعات</small>
+          <h2>متابعة الأقساط</h2>
+          <p>تتبع التحصيلات اليومية والعملاء المتعثرين بلمحة واحدة.</p>
+        </div>
+        <button class="btn-small ghost" id="in-export" type="button">تصدير CSV</button>
       </div>
+      <div class="toolbar">
+        <input id="in-q" placeholder="ابحث بالعميل أو رقم العقد..." style="flex:1;min-width:220px">
+      </div>
+      <div class="kpis5">
+        <div class="kpi ok"><span>تم تحصيله اليوم</span><b>${fmt(st.collectedToday)} ج.م</b><small class="muted">حسب تاريخ السداد الفعلي</small></div>
+        <div class="kpi"><span>أقساط اليوم</span><b>${fmt(st.dueToday)} ج.م</b><small class="muted">${st.dueTodayCount} قسط</small></div>
+        <div class="kpi"><span>أقساط الأسبوع</span><b>${fmt(st.upcoming7)} ج.م</b><small class="muted">خلال 7 أيام</small></div>
+        <div class="kpi bad"><span>المتأخرات</span><b>${fmt(st.overdueAmount)} ج.م</b><small class="muted">${st.overdueCount} قسط</small></div>
+        <div class="kpi ok"><span>تحصيل الشهر</span><b>${fmt(st.collectedMonth)} ج.م</b><small class="muted">بدون تغيير</small></div>
+      </div>
+      <div class="ftabs" id="in-tabs">
+        ${TABS.map(([k, l]) => `<button type="button" data-f="${k}">${l}</button>`).join('')}
+      </div>
+      <div class="info-banner"><b>قائمة واجبة التحصيل تشمل أقساط اليوم وغداً.</b><small>لو القسط استحقاقه غداً، هيظهر لك من اليوم لتجهيز التحصيل مبكراً.</small></div>
       <div class="table-wrap"><table>
-        <thead><tr><th>العميل</th><th>الجهاز</th><th>القسط</th><th>تاريخ الاستحقاق</th><th>الحالة</th><th>غرامة</th><th>المستحق الآن</th><th></th></tr></thead>
-        <tbody>${rows.length ? rows.map(({i,c,st}) => `
-          <tr>
-            <td>${c.customerName || '—'}</td>
-            <td>${c.device || '—'}</td>
-            <td>${i.number} — ${fmt(i.amount)}</td>
-            <td>${i.dueDate}</td>
-            <td>${STATUS_AR[st.status]}</td>
-            <td>${fmt(st.fine)}</td>
-            <td><b>${fmt(st.totalDue)}</b></td>
-            <td>${st.status === 'paid' ? '' : `<button class="btn-small" data-collect="${i.id}" data-due="${st.totalDue}">تحصيل</button>`}</td>
-          </tr>`).join('') : '<tr><td colspan="8" class="muted">مفيش أقساط في القائمة دي</td></tr>'}
-        </tbody></table></div>
-      <p class="muted" id="inst-msg"></p>`;
+        <thead><tr><th>العميل</th><th>العقد</th><th>رقم القسط</th><th>تاريخ الاستحقاق</th><th>المبلغ</th><th>الغرامة</th><th>المتبقي</th><th>الحالة</th><th></th></tr></thead>
+        <tbody id="in-body"></tbody></table></div>
+      <p class="muted" id="in-msg"></p>`;
 
-    document.getElementById('inst-filter').onchange = (e) => renderInstallments(e.target.value);
-    viewEl.querySelectorAll('[data-collect]').forEach(b => b.onclick = () => {
-      const inst = installments.find(x => x.id === b.dataset.collect);
-      collectInstallment(inst, Number(b.dataset.due), () => renderInstallments(filter), document.getElementById('inst-msg'));
-    });
+    const draw = () => {
+      const tab = TABS.find(t => t[0] === active);
+      const q = query.trim();
+      const rows = all.filter(r => tab[2](r) && (!q || (r.c.customerName || '').includes(q) || shortId(r.i.contractId).includes(q.toUpperCase())));
+      document.getElementById('in-body').innerHTML = rows.length ? rows.map(({ i, c, s }) => `<tr>
+          <td>${c.customerName || '—'}</td>
+          <td>${shortId(i.contractId)}</td>
+          <td>${i.number}</td>
+          <td>${i.dueDate}</td>
+          <td>${fmt(i.amount)}</td>
+          <td>${fmt(s.fine)}</td>
+          <td><b>${fmt(s.totalDue)}</b></td>
+          <td><span class="cbadge ${STAT[s.status][1]}">${STAT[s.status][0]}</span></td>
+          <td>${s.status === 'paid' ? '' : `<button class="btn-small" data-collect="${i.id}" data-due="${s.totalDue}">تحصيل</button>`}</td>
+        </tr>`).join('')
+        : `<tr><td colspan="9"><div class="empty">لا توجد أقساط في هذه القائمة</div></td></tr>`;
+      document.querySelectorAll('#in-tabs button').forEach(b => b.classList.toggle('on', b.dataset.f === active));
+      document.querySelectorAll('#in-body [data-collect]').forEach(b => b.onclick = () => {
+        const row = all.find(r => r.i.id === b.dataset.collect);
+        collectInstallment(row.i, Number(b.dataset.due), () => renderInstallments(active), document.getElementById('in-msg'));
+      });
+    };
+    document.querySelectorAll('#in-tabs button').forEach(b => b.onclick = () => { active = b.dataset.f; draw(); });
+    document.getElementById('in-q').oninput = (e) => { query = e.target.value; draw(); };
+    document.getElementById('in-export').onclick = () => {
+      const csv = toCSV(all, [
+        { label: 'العميل', get: r => r.c.customerName || '' }, { label: 'العقد', get: r => shortId(r.i.contractId) },
+        { label: 'رقم القسط', get: r => r.i.number }, { label: 'تاريخ الاستحقاق', get: r => r.i.dueDate },
+        { label: 'المبلغ', get: r => fmt(r.i.amount) }, { label: 'الغرامة', get: r => fmt(r.s.fine) },
+        { label: 'المتبقي', get: r => fmt(r.s.totalDue) }, { label: 'الحالة', get: r => STAT[r.s.status][0] },
+      ]);
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+      a.download = `sky-installments-${today}.csv`;
+      a.click();
+    };
+    draw();
   }
 
   function btn(key, label, cls) {
