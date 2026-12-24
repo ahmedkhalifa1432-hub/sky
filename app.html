@@ -326,6 +326,20 @@
   .seg-lbl { color:var(--muted); font-size:13px; min-width:44px; }
   .ftabs .on { background:var(--accent); border-color:var(--accent); color:#fff; }
   .hact { display:flex; gap:8px; flex-wrap:wrap; }
+  .lg-head, .lg-stat, .lg-case, .lg-empty { background:var(--panel); border:1px solid var(--line); border-radius:20px; }
+  .lg-head { padding:22px; margin-bottom:16px; } .lg-head h2, .lg-head p { margin:2px 0; }
+  .lg-top, .lg-mh { display:flex; gap:14px; align-items:flex-start; flex-wrap:wrap; } .lg-mh { justify-content:space-between; }
+  .lg-ico { width:46px; height:46px; flex-shrink:0; display:grid; place-items:center; border-radius:18px 6px 18px 6px; color:var(--c); background:color-mix(in srgb, var(--c) 15%, transparent); } .lg-ico svg { width:22px; height:22px; }
+  .lg-filters { display:flex; flex-wrap:wrap; gap:10px; align-items:flex-end; margin-top:16px; }
+  .lg-filters label { display:flex; flex-direction:column; gap:5px; flex:1; min-width:160px; font-size:12px; color:var(--muted); } .lg-filters label:first-child { flex:2; }
+  .lg-filters input, .lg-filters select { height:44px; padding:0 12px; border-radius:14px; border:1px solid var(--line); background:var(--bg); color:var(--text); font:inherit; }
+  .lg-filters button { height:44px; padding:0 22px; border-radius:14px; }
+  .lg-stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:14px; margin-bottom:16px; }
+  .lg-stat { padding:18px; } .lg-stat > div { display:flex; align-items:center; gap:10px; color:var(--muted); } .lg-stat > b { display:block; font-size:28px; margin-top:12px; }
+  .lg-case { display:flex; flex-wrap:wrap; gap:14px; align-items:center; padding:16px; margin-bottom:10px; }
+  .lg-empty { border-style:dashed; display:flex; flex-direction:column; align-items:center; gap:10px; padding:48px 16px; text-align:center; }
+  .lg-users { display:flex; flex-wrap:wrap; gap:8px; } .modal .lg-users label { flex-direction:row; align-items:center; border:1px solid var(--line); border-radius:12px; padding:8px 12px; }
+  .lg-log { border-inline-start:3px solid var(--line); padding-inline-start:10px; }
   .modal-bg { position:fixed; inset:0; background:rgba(2,6,18,.7); backdrop-filter:blur(4px); display:grid; place-items:center; z-index:100; padding:16px; }
   .modal { width:min(480px,100%); max-height:90vh; overflow:auto; background:var(--panel); border:1px solid var(--line); border-radius:22px; padding:22px; display:flex; flex-direction:column; gap:12px; box-shadow:0 30px 70px rgba(0,0,0,.45); }
   .modal h3 { margin:0; } .modal label { display:flex; flex-direction:column; gap:6px; font-weight:700; font-size:13px; }
@@ -469,7 +483,7 @@
   import { contractSummary } from './contract-summary.js';
   import { dashboardStats, collectionSeries, portfolio, addDays } from './dashboard.js';
   import { validateClient, clientRole, openingNet, validateOpening, missingCodes } from './clients.js';
-  import { STAGES, overdueCandidates, caseUpdate } from './legal.js';
+  import { STATUSES, PRIORITIES, statusOf, eligibleContracts, caseStats, newCase, caseUpdate } from './legal.js';
   import { validateProduct, marginOf, UNITS } from './products.js';
   import { validateMovement, balance, transferPair, signedQty, parseSerials, validateSerialIssue, serialState } from './stock.js';
   import { validateSupplier, validatePurchase, validateSupplierPayment, supplierDue } from './purchases.js';
@@ -2496,78 +2510,110 @@
     try {
       data = await loadClientsData();
       cases = (await getDocs(collection(db, 'legalCases'))).docs.map(d => ({ id: d.id, ...d.data() }));
-    } catch (err) {
-      viewEl.innerHTML = '<div class="empty">مش قادر أحمّل البيانات. تأكد إن firestore.rules الجديدة منشورة.</div>';
-      return;
-    }
+    } catch { viewEl.innerHTML = '<div class="empty">مش قادر أحمّل البيانات. تأكد إن firestore.rules منشورة.</div>'; return; }
+    // الموظف مش مسموح له يقرأ كل المستخدمين، فبيظهر له نفسه بس
+    let users;
+    try { users = (await getDocs(collection(db, 'users'))).docs.map(d => ({ id: d.id, ...d.data() })).filter(u => u.active); }
+    catch { users = [{ id: who(), email: auth.currentUser.email }]; }
     const esc = (v) => String(v ?? '').replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+    const uname = (id) => { const u = users.find(x => x.id === id); return u ? u.name || u.email || 'مستخدم' : 'مستخدم'; };
     const contract = new Map(data.contracts.map(k => [k.id, k]));
     const client = new Map(data.clients.map(c => [c.id, c]));
-    const nameOf = (k) => esc(client.get(k?.clientId)?.name || k?.customerName || '—');
-    const late = overdueCandidates(data.contracts, data.installments, cases, todayStr());
-    const open = cases.filter(c => c.stage !== 'closed').length;
-    cases.sort((a, b) => (a.stage === 'closed') - (b.stage === 'closed') || (a.nextDate || '9999').localeCompare(b.nextDate || '9999'));
+    const info = (id) => { const k = contract.get(id) || {}, c = client.get(k.clientId) || {}; return { name: c.name || k.customerName || '—', phone: c.phone || '', no: id.slice(0, 6).toUpperCase(), device: k.device || '' }; };
+    const today = todayStr(), st = caseStats(cases, today);
+    const svg = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
+    const SCALE = 'M12 3v18M7 21h10M5 7h14M5 7l-3 7h6zM19 7l-3 7h6z';
+    const stat = (label, n, color, d) => `<div class="lg-stat" style="--c:${color}"><div><span class="lg-ico">${svg(d)}</span>${label}</div><b>${n}</b></div>`;
+    const opts = (o, all) => `<option value="">${all}</option>` + Object.entries(o).map(([k, l]) => `<option value="${k}">${l}</option>`).join('');
 
     viewEl.innerHTML = `
-      <div class="page-head"><div>
-        <small class="muted">العملاء والشؤون القانونية</small>
-        <h2>الشؤون القانونية</h2>
-        <p>${open} ملف مفتوح · ${late.length} عقد متأخر من غير ملف</p>
-      </div></div>
-      <div id="lg-form"></div>
-      <h3 class="sec">الملفات</h3>
-      <div class="table-wrap"><table>
-        <thead><tr><th>العميل</th><th>المرحلة</th><th>رقم القضية / المحامي</th><th>الموعد القادم</th><th></th></tr></thead>
-        <tbody>${cases.length ? cases.map(c => `<tr>
-          <td><b>${nameOf(contract.get(c.contractId))}</b><br><small class="muted">${esc(contract.get(c.contractId)?.device)}</small></td>
-          <td><span class="tag">${STAGES[c.stage]}</span></td>
-          <td>${esc(c.caseNumber) || '—'}<br><small class="muted">${esc(c.lawyer)}</small></td>
-          <td>${c.nextDate || '—'}${c.nextDate && c.nextDate <= todayStr() ? ' <b>⚠</b>' : ''}</td>
-          <td><button class="btn-small ghost" type="button" data-case="${c.id}">متابعة</button></td></tr>`).join('')
-          : '<tr><td colspan="5" class="muted">مفيش ملفات لسه</td></tr>'}</tbody></table></div>
-      <h3 class="sec">عقود متأخرة</h3>
-      <div class="table-wrap"><table>
-        <thead><tr><th>العميل</th><th>أقساط متأخرة</th><th>المستحق</th><th>أقدم تأخير</th><th></th></tr></thead>
-        <tbody>${late.length ? late.map(x => `<tr>
-          <td><b>${nameOf(x.contract)}</b><br><small class="muted">${esc(x.contract.device)}</small></td>
-          <td>${x.overdueCount}</td><td>${fmt(x.overdueAmount)} ج.م</td><td>${x.daysLate} يوم</td>
-          <td><button class="btn-small" type="button" data-open="${x.contract.id}">فتح ملف</button></td></tr>`).join('')
-          : '<tr><td colspan="5" class="muted">مفيش عقود متأخرة</td></tr>'}</tbody></table></div>`;
-
-    const showForm = (current, contractId) => {
-      const box = document.getElementById('lg-form');
-      box.innerHTML = `<div class="dpanel" style="margin-top:14px">
-        <div class="dpanel-h"><h4>${current ? 'متابعة ملف' : 'فتح ملف'}: ${nameOf(contract.get(contractId))}</h4></div>
-        <form class="card-form" novalidate><div class="grid">
-          <label>المرحلة<select id="lg-stage">${Object.entries(STAGES).filter(([k]) => current || k !== 'closed').map(([k, l]) => `<option value="${k}" ${current?.stage === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
-          <label>رقم القضية / المحضر<input id="lg-caseNumber" value="${esc(current?.caseNumber)}"></label>
-          <label>المحامي<input id="lg-lawyer" value="${esc(current?.lawyer)}"></label>
-          <label>الموعد القادم<input id="lg-nextDate" type="date" value="${current?.nextDate >= todayStr() ? current.nextDate : ''}"></label>
-          <label>تفاصيل المتابعة<input id="lg-note"></label>
+      <div class="lg-head">
+        <div class="lg-top"><span class="lg-ico" style="--c:#818cf8">${svg(SCALE)}</span>
+          <div style="flex:1"><small style="color:#818cf8">العملاء والشؤون القانونية</small><h2>إدارة الشؤون القانونية</h2><p class="muted">تابع ملفات العملاء القانونية والإجراءات والجلسات من مكان واحد.</p></div>
+          <button class="btn-primary" type="button" data-new>+ فتح ملف قانوني</button></div>
+        <div class="lg-filters">
+          <label>بحث<input id="lg-q" placeholder="عميل، موبايل، رقم عقد، رقم قضية..."></label>
+          <label>الحالة<select id="lg-s">${opts(STATUSES, 'كل الحالات')}</select></label>
+          <label>الأولوية<select id="lg-p">${opts(PRIORITIES, 'كل الأولويات')}</select></label>
+          <button class="btn-primary" type="button" id="lg-apply">تطبيق</button><button class="btn-small ghost" type="button" id="lg-clear">مسح</button>
         </div>
-        <div class="actions"><button class="btn-primary" id="lg-save" type="button">حفظ</button><button class="btn-small ghost" id="lg-cancel" type="button">إلغاء</button><small id="lg-msg" class="muted"></small></div></form>
-        ${(current?.history || []).slice().reverse().map(h => `<p><small class="muted">${h.date} · ${STAGES[h.stage]}</small><br>${esc(h.note)}</p>`).join('')}
-      </div>`;
-      box.scrollIntoView({ behavior: 'smooth' });
-      document.getElementById('lg-cancel').onclick = () => { box.innerHTML = ''; };
-      const save = document.getElementById('lg-save');
-      save.onclick = async () => {
-        const msg = document.getElementById('lg-msg');
-        const f = {};
-        ['stage', 'caseNumber', 'lawyer', 'nextDate', 'note'].forEach(k => f[k] = document.getElementById('lg-' + k).value);
-        let payload;
-        try { payload = caseUpdate(current, f, todayStr(), who()); }
-        catch (err) { msg.textContent = err.message; return; }
-        save.disabled = true;
-        try {
-          if (current) await updateDoc(doc(db, 'legalCases', current.id), payload);
-          else await addDoc(collection(db, 'legalCases'), { ...payload, contractId, createdBy: who(), createdAt: serverTimestamp() });
-          renderLegal();
-        } catch (err) { save.disabled = false; msg.textContent = 'مش قادر أحفظ دلوقتي'; }
+      </div>
+      <div class="lg-stats">${stat('إجمالي الملفات', st.total, '#818cf8', SCALE)}${stat('ملفات مفتوحة', st.open, '#34d399', 'M9 4h6v3H9zM7 5H5v16h14V5h-2M9 12h6M9 16h6')}${stat('بالمحكمة', st.court, '#fbbf24', 'M3 21h18M5 21V10M19 21V10M12 3l9 6H3zM10 21v-6h4v6')}${stat('متابعات مستحقة', st.due, '#fb7185', 'M12 7v5l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18')}</div>
+      <div id="lg-list"></div>`;
+
+    const modal = (title, sub, body) => {
+      const bg = document.createElement('div'); bg.className = 'modal-bg';
+      bg.innerHTML = `<div class="modal" role="dialog" aria-modal="true" style="width:min(640px,100%)"><div class="lg-mh"><div><h3>${title}</h3><small class="muted">${sub}</small></div><button type="button" class="btn-small ghost" data-x>✕</button></div>${body}<small class="ferr" data-msg></small></div>`;
+      viewEl.appendChild(bg);
+      bg.querySelector('[data-x]').onclick = () => bg.remove();
+      return { el: (q) => bg.querySelector(q), all: (q) => [...bg.querySelectorAll(q)], msg: (t) => bg.querySelector('[data-msg]').textContent = t };
+    };
+    const submit = (m, build, write) => {
+      const ok = m.el('[data-ok]');
+      ok.onclick = async () => {
+        let payload; try { payload = build(); } catch (err) { return m.msg(err.message); }
+        ok.disabled = true;
+        try { await write(payload); renderLegal(); } catch { ok.disabled = false; m.msg('مش قادر أحفظ دلوقتي'); }
       };
     };
-    viewEl.querySelectorAll('[data-case]').forEach(b => b.onclick = () => { const c = cases.find(x => x.id === b.dataset.case); showForm(c, c.contractId); });
-    viewEl.querySelectorAll('[data-open]').forEach(b => b.onclick = () => showForm(null, b.dataset.open));
+
+    const openNew = () => {
+      const list = eligibleContracts(data.contracts, data.installments, cases, today);
+      const m = modal('فتح ملف قانوني', 'اختر العقد وسجل بيانات الملف الأولى.', `
+        <label>العقد *<input data-find placeholder="ابحث باسم العميل أو رقم العقد أو الموبايل"><select data-f="contractId" size="4"></select><small class="muted">العقود غير المنتهية اللي مالهاش ملف مفتوح، المتأخرة الأول.</small></label>
+        <label>المسؤولون<div class="lg-users">${users.map(u => `<label><input type="checkbox" value="${u.id}">${esc(uname(u.id))}</label>`).join('')}</div></label>
+        <div class="counts"><label>الأولوية<select data-f="priority">${Object.entries(PRIORITIES).map(([k, l]) => `<option value="${k}" ${k === 'normal' ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+          <label>تاريخ الفتح<input type="date" data-f="openDate" value="${today}" max="${today}"></label></div>
+        <label>ملاحظات أولية<textarea data-f="note" rows="3" placeholder="سبب التحويل، ملخص التواصل، أو أي بيانات مهمة..."></textarea></label>
+        <button type="button" class="btn-primary" data-ok>فتح الملف</button>`);
+      const fill = (q) => {
+        m.el('[data-f="contractId"]').innerHTML = list.map(x => ({ x, i: info(x.contract.id) }))
+          .filter(({ i }) => !q || [i.name, i.phone, i.no].join(' ').includes(q) || i.no.includes(q.toUpperCase()))
+          .map(({ x, i }) => `<option value="${x.contract.id}">${esc(i.name)} · #${i.no} · ${esc(i.device)}${x.summary.overdueCount ? ` · متأخر ${x.summary.overdueCount}` : ''}</option>`).join('') || '<option value="" disabled>مفيش عقود مطابقة</option>';
+      };
+      fill('');
+      m.el('[data-find]').oninput = (e) => fill(e.target.value.trim());
+      submit(m, () => {
+        const f = { assignees: m.all('.lg-users input:checked').map(x => x.value) };
+        m.all('[data-f]').forEach(x => f[x.dataset.f] = x.value);
+        return newCase(f, today, who());
+      }, (p) => addDoc(collection(db, 'legalCases'), { ...p, createdBy: who(), createdAt: serverTimestamp() }));
+    };
+
+    const openFollow = (c) => {
+      const i = info(c.contractId);
+      const m = modal(esc(i.name), `عقد #${i.no} · ${esc((c.assignees || []).map(uname).join('، ')) || 'بدون مسؤول'}`, `
+        <div class="counts"><label>الحالة<select data-f="stage">${Object.entries(STATUSES).map(([k, l]) => `<option value="${k}" ${statusOf(c) === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+          <label>الموعد القادم<input type="date" data-f="nextDate" value="${c.nextDate >= today ? c.nextDate : ''}"></label>
+          <label>رقم القضية<input data-f="caseNumber" value="${esc(c.caseNumber)}"></label>
+          <label>المحامي<input data-f="lawyer" value="${esc(c.lawyer)}"></label></div>
+        <label>تفاصيل المتابعة<textarea data-f="note" rows="2"></textarea></label>
+        <button type="button" class="btn-primary" data-ok>حفظ المتابعة</button>
+        ${(c.history || []).slice().reverse().map(h => `<div class="lg-log"><small class="muted">${esc(h.date)} · ${STATUSES[statusOf(h)]}</small><br>${esc(h.note)}</div>`).join('')}`);
+      submit(m, () => { const f = {}; m.all('[data-f]').forEach(x => f[x.dataset.f] = x.value); return caseUpdate(c, f, today, who()); },
+        (p) => updateDoc(doc(db, 'legalCases', c.id), p));
+    };
+
+    const draw = () => {
+      const q = document.getElementById('lg-q').value.trim(), s = document.getElementById('lg-s').value, p = document.getElementById('lg-p').value;
+      const rows = cases.filter(c => { const i = info(c.contractId);
+        return (!s || statusOf(c) === s) && (!p || (c.priority || 'normal') === p) && (!q || [i.name, i.phone, i.no, c.caseNumber].join(' ').toUpperCase().includes(q.toUpperCase())); })
+        .sort((a, b) => (statusOf(a) === 'closed') - (statusOf(b) === 'closed') || (a.nextDate || '9999').localeCompare(b.nextDate || '9999'));
+      const box = document.getElementById('lg-list');
+      box.innerHTML = rows.length ? rows.map(c => { const i = info(c.contractId); return `<div class="lg-case">
+          <span class="lg-ico" style="--c:#818cf8">${svg(SCALE)}</span>
+          <div style="flex:1;min-width:180px"><b>${esc(i.name)}</b><br><small class="muted">عقد #${i.no} · ${esc(i.device)} · ${esc(i.phone)}</small></div>
+          <span class="tag">${STATUSES[statusOf(c)]}</span><span class="tag">${PRIORITIES[c.priority || 'normal']}</span>
+          <small class="muted">الموعد القادم<br><b>${c.nextDate || '—'}</b></small>
+          <button class="btn-small ghost" type="button" data-case="${c.id}">متابعة</button></div>`; }).join('')
+        : `<div class="lg-empty"><span class="lg-ico" style="--c:#8b98b2">${svg(SCALE)}</span><b>${cases.length ? 'مفيش ملفات مطابقة' : 'لا توجد ملفات قانونية حتى الآن'}</b>${cases.length ? '' : '<p class="muted">افتح أول ملف من عقد متعثر لتبدأ تسجيل الإجراءات والمتابعات.</p><button class="btn-primary" type="button" data-new>+ فتح ملف قانوني</button>'}</div>`;
+      box.querySelectorAll('[data-case]').forEach(b => b.onclick = () => openFollow(cases.find(c => c.id === b.dataset.case)));
+      viewEl.querySelectorAll('[data-new]').forEach(b => b.onclick = openNew);
+    };
+    document.getElementById('lg-apply').onclick = draw;
+    document.getElementById('lg-q').onkeydown = (e) => { if (e.key === 'Enter') draw(); };
+    document.getElementById('lg-clear').onclick = () => { ['lg-q', 'lg-s', 'lg-p'].forEach(id => document.getElementById(id).value = ''); draw(); };
+    draw();
   }
 
   async function renderClients() {
