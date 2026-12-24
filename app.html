@@ -2178,7 +2178,7 @@
     const company = p.companyName || '';
     const kv = (label, id, value, opts = {}) => `
       <label>${label}${opts.badge ? ` <span class="mini-badge">${opts.badge}</span>` : ''}
-        <input id="${id}" value="${(value || '').replace(/"/g, '&quot;')}" ${opts.ro ? 'readonly' : ''} ${opts.type ? `type="${opts.type}"` : ''} ${opts.dir ? `dir="${opts.dir}"` : ''}>
+        <input id="${id}" value="${String(value ?? '').replace(/"/g, '&quot;')}" ${opts.ro ? 'readonly' : ''} ${opts.type ? `type="${opts.type}"` : ''} ${opts.dir ? `dir="${opts.dir}"` : ''}>
         ${opts.hint ? `<small class="muted">${opts.hint}</small>` : ''}
       </label>`;
     viewEl.innerHTML = `
