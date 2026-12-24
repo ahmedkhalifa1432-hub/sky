@@ -30,7 +30,8 @@ function buildContract(input) {
   if (!(frequency in FREQ_DAYS)) throw new Error('تكرار غير معروف');
 
   const financed = price - down;
-  const interest = calcInterest({ ...input, financed });
+  const interestBaseAmt = input.interestBase === "total" ? price : financed;
+  const interest = calcInterest({ ...input, financed: interestBaseAmt });
   const remaining = financed + interest;
   const base = Math.floor(remaining / count);
   const amounts = Array(count).fill(base);

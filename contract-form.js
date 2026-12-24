@@ -33,8 +33,9 @@ export function parseContractForm(f) {
 
   if (Object.keys(errors).length) return { ok: false, errors };
 
+  const interestBase = f.interestBase === 'total' ? 'total' : 'after';
   const input = {
-    cashPrice, downPayment, count, frequency: f.frequency, startDate: f.startDate,
+    cashPrice, downPayment, count, frequency: f.frequency, startDate: f.startDate, interestBase,
     interestType,
     interestPercent: interestType === 'percent' ? interestValue : 0,
     interestFixed: interestType === 'fixed' ? interestValue : 0,
@@ -46,6 +47,7 @@ export function parseContractForm(f) {
     errors: {},
     contract: {
       clientId: f.clientId,
+      interestBase,
       customerName: f.customerName.trim(),
       device: f.device.trim(),
       frequency: f.frequency,

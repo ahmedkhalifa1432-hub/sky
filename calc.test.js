@@ -62,4 +62,11 @@ t('أخطاء الإدخال بتترفض', () => {
   assert.throws(() => buildContract({ cashPrice: 100, count: 0, frequency: 'monthly', startDate: '2027-01-01', interestType: 'none' }));
 });
 
+{
+  const c = buildContract({ cashPrice: 10000, downPayment: 2000, interestType: 'percent', interestPercent: 35, interestBase: 'total', count: 10, frequency: 'monthly', startDate: '2027-01-01' });
+  assert.strictEqual(toEgp(c.interest), 3500, 'الفائدة على الإجمالي قبل خصم المقدم');
+  assert.strictEqual(toEgp(c.remaining), 11500);
+  assert.strictEqual(c.check, true);
+  n++; console.log('✓ أساس الفائدة: على إجمالي المبلغ');
+}
 console.log(`\nنجح ${n} اختبار`);
