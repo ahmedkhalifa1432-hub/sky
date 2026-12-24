@@ -71,6 +71,13 @@ service cloud.firestore {
     }
 
     // الفواتير والدفعات: إضافة بس، لو فيه خطأ يتعالج بحركة تصحيح مش بتعديل
+    // المسودات ملهاش أثر على المخزون ولا الأرصدة لحد الاعتماد
+    match /purchaseDrafts/{id} {
+      allow read, create, update, delete: if isActiveUser();
+    }
+    match /supplierPaymentDrafts/{id} {
+      allow read, create, update, delete: if isActiveUser();
+    }
     match /purchases/{id} {
       allow read, create: if isActiveUser();
       allow update, delete: if false;
@@ -91,6 +98,16 @@ service cloud.firestore {
     }
 
     // المرتجعات: إضافة بس
+    match /cashAccounts/{id} {
+      allow read: if isActiveUser();
+      allow create: if isAdmin();
+    }
+    match /cashTransfers/{id} {
+      allow read, create: if isActiveUser();
+    }
+    match /returnDrafts/{id} {
+      allow read, create, update, delete: if isActiveUser();
+    }
     match /salesReturns/{id} {
       allow read, create: if isActiveUser();
       allow update, delete: if false;

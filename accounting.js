@@ -6,11 +6,15 @@ export const ACCOUNTS = [
   { code: '1100', name: 'أقساط العملاء (مستحق)', type: 'asset' },
   { code: '1200', name: 'المخزون', type: 'asset' },
   { code: '1500', name: 'الأصول الثابتة', type: 'asset' },
+  { code: '1550', name: 'مجمع الإهلاك', type: 'asset' },
   { code: '2000', name: 'مستحق للموردين', type: 'liability' },
   { code: '3000', name: 'رأس المال', type: 'equity' },
   { code: '4000', name: 'إيرادات المبيعات', type: 'revenue' },
   { code: '4100', name: 'إيرادات الفوائد', type: 'revenue' },
   { code: '4200', name: 'إيرادات الغرامات', type: 'revenue' },
+  { code: '4300', name: 'إيرادات أخرى', type: 'revenue' },
+  { code: '5300', name: 'مصروف الإهلاك', type: 'expense' },
+  { code: '5200', name: 'مدفوعات أخرى', type: 'expense' },
   { code: '5000', name: 'تكلفة البضاعة المباعة', type: 'expense' },
   { code: '5100', name: 'المصروفات', type: 'expense' },
 ];
@@ -81,8 +85,8 @@ export function trialBalance(entries) {
 // قائمة الدخل: إيرادات − مصروفات (تكلفة + مصروفات)
 export function incomeStatement(tb) {
   const get = (code) => tb.rows.find(r => r.code === code);
-  const revenue = ['4000','4100','4200'].reduce((s, c) => s + (-get(c).balance), 0);
-  const expenses = ['5000','5100'].reduce((s, c) => s + get(c).balance, 0);
+  const revenue = ['4000','4100','4200','4300'].reduce((s, c) => s + (-get(c).balance), 0);
+  const expenses = ['5000','5100','5200','5300'].reduce((s, c) => s + get(c).balance, 0);
   return { revenue, expenses, netProfit: revenue - expenses };
 }
 
@@ -111,4 +115,46 @@ export function derivedEntries(src) {
   for (const e of src.expenses || []) out.push({ id: 'ex-' + e.id, date: e.date, source: 'مصروف', lines: entryForExpense(e.amount) });
   for (const j of src.journalEntries || []) out.push({ id: 'manual-' + j.id, date: j.date, source: 'قيد يدوي', lines: j.lines });
   return out.sort((a, b) => a.date.localeCompare(b.date));
+}
+
+// قيود السندات (الحساب المقابل من إعدادات الحسابات) والأرصدة الافتتاحية المعتمدة
+export function linkedEntries({ vouchers = [], openings = [], settings = {} }) {
+  const out = [];
+  const entry = (id, date, source, dr, cr, amount) => out.push({ id, date, source, lines: [{ account: dr, debit: amount }, { account: cr, credit: amount }] });
+  for (const v of vouchers) {
+    if (v.type === 'receipt') entry('v-' + v.id, v.date, 'سند قبض', '1000', v.counterAccount || settings.receiptAccount || '4300', v.amount);
+    else entry('v-' + v.id, v.date, 'سند صرف', v.counterAccount || settings.paymentAccount || '5200', '1000', v.amount);
+  }
+  for (const o of openings.filter(o => o.status === 'posted')) {
+    if (o.type === 'credit') entry('ob-' + o.id, o.date, 'رصيد افتتاحي', '3000', '1100', o.amount);
+    else entry('ob-' + o.id, o.date, 'رصيد افتتاحي', '1100', '3000', o.amount);
+  }
+  return out;
+}
+
+// قيود المرتجعات وشراء الأصول والإهلاك الشهري
+export function assetEntries({ salesReturns = [], purchaseReturns = [], assets = [], products = [] }, today) {
+  const out = [];
+  const add = (id, date, source, dr, cr, amount) => { if (amount > 0) out.push({ id, date, source, lines: [{ account: dr, debit: amount }, { account: cr, credit: amount }] }); };
+  const cost = new Map(products.map(p => [p.id, p.costPrice || 0]));
+  for (const r of salesReturns) {
+    add('sr-' + r.id, r.date, 'مرتجع مبيعات', '4000', '1100', r.refund);
+    add('src-' + r.id, r.date, 'مرتجع مبيعات (تكلفة)', '1200', '5000', r.qty * (cost.get(r.productId) || 0));
+  }
+  for (const r of purchaseReturns) add('pr-' + r.id, r.date, 'مرتجع مشتريات', '2000', '1200', r.credit);
+  for (const a of assets) {
+    if (a.supplierId) {
+      add('fa-' + a.id, a.purchaseDate, 'شراء أصل', '1500', '1000', a.paidNow || 0);
+      add('fad-' + a.id, a.purchaseDate, 'شراء أصل (آجل)', '1500', '2000', a.cost - (a.paidNow || 0));
+    } else add('fa-' + a.id, a.purchaseDate, 'شراء أصل', '1500', a.paidNow ? '1000' : '3000', a.cost);
+    const months = a.usefulYears * 12, base = a.cost - (a.salvage || 0), per = Math.floor(base / months);
+    let [y, m] = a.purchaseDate.split('-').map(Number);
+    for (let i = 1; i <= months; i++) {
+      if (++m > 12) { m = 1; y++; }
+      const date = `${y}-${String(m).padStart(2, '0')}-01`;
+      if (date > today) break;
+      add(`dep-${a.id}-${i}`, date, 'إهلاك', '5300', '1550', i === months ? base - per * (months - 1) : per);
+    }
+  }
+  return out;
 }

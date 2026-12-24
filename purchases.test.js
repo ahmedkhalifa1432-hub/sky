@@ -1,5 +1,5 @@
 import assert from 'node:assert';
-import { validateSupplier, validatePurchase, validateSupplierPayment, supplierDue } from './purchases.js';
+import { validateSupplier, validatePurchase, validateSupplierPayment, supplierDue, splitDiscount } from './purchases.js';
 
 let r = validateSupplier({ name: 'شركة النور', phone: '01012345678' });
 assert.strictEqual(r.ok, true);
@@ -37,3 +37,7 @@ assert.strictEqual(supplierDue(purchases, payments, 's3'), 0);
 assert.strictEqual(supplierDue(purchases, payments, 's1', [{ supplierId: 's1', credit: 4000 }]), 16000, 'مرتجع المشتريات بيقلل المستحق');
 
 console.log('✓ المشتريات: التحقق من المورد والفاتورة والسيريال، والدفعات، والمستحق للمورد');
+assert.deepStrictEqual(splitDiscount([100, 200], 100), [33, 67]);
+assert.strictEqual(splitDiscount([1, 1, 1], 2).reduce((a, b) => a + b), 2);
+assert.throws(() => splitDiscount([10], 11));
+console.log('✓ المشتريات: توزيع الخصم');

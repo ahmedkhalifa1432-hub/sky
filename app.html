@@ -347,6 +347,10 @@
   .pf-card { border:1px solid var(--line); border-radius:18px; padding:18px; display:flex; flex-direction:column; gap:10px; }
   .pf-sum b { margin:6px 0; } .pf-sum > div { border-color:var(--line); padding:14px; }
   .pf-row { display:flex; justify-content:space-between; gap:12px; border-bottom:1px solid var(--line); padding-bottom:8px; }
+  .buy-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:12px; align-items:end; }
+  .pf-card label { display:flex; flex-direction:column; gap:6px; font-size:13px; font-weight:700; }
+  .pf-card input, .pf-card select, .pf-card textarea { padding:11px 12px; border-radius:12px; border:1px solid var(--line); background:var(--bg); color:var(--text); font:inherit; }
+  .pf-card label[hidden] { display:none; } .buy-line { border:1px solid var(--line); border-radius:14px; padding:12px; margin-bottom:10px; }
   .modal-bg { position:fixed; inset:0; background:rgba(2,6,18,.7); backdrop-filter:blur(4px); display:grid; place-items:center; z-index:100; padding:16px; }
   .modal { width:min(480px,100%); max-height:90vh; overflow:auto; background:var(--panel); border:1px solid var(--line); border-radius:22px; padding:22px; display:flex; flex-direction:column; gap:12px; box-shadow:0 30px 70px rgba(0,0,0,.45); }
   .modal h3 { margin:0; } .modal label { display:flex; flex-direction:column; gap:6px; font-weight:700; font-size:13px; }
@@ -481,7 +485,7 @@
   import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
   import { getAuth, onAuthStateChanged, signOut, sendEmailVerification, sendPasswordResetEmail, EmailAuthProvider, reauthenticateWithCredential } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
   import { firebaseConfig } from './firebase-config.js';
-  import { getFirestore, collection, doc, getDoc, setDoc, getDocs, addDoc, writeBatch, updateDoc, deleteDoc, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+  import { getFirestore, collection, doc, getDoc as rawGetDoc, setDoc, getDocs as rawGetDocs, addDoc, writeBatch, updateDoc, deleteDoc, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
   import { NAV, flatItems, findLabel } from './nav.js';
   import { parseContractForm, egp } from './contract-form.js';
   import { installmentStatus, applyPayment } from './installments.js';
@@ -489,18 +493,22 @@
   import { buildDates } from './calc.js';
   import { contractSummary } from './contract-summary.js';
   import { dashboardStats, collectionSeries, portfolio, addDays } from './dashboard.js';
+  import { cleanDoc, cleanQuery } from './safe.js';
+  const getDoc = async (r) => cleanDoc(await rawGetDoc(r));
+  const getDocs = async (q) => cleanQuery(await rawGetDocs(q));
+  import { linkedEntries, assetEntries } from './accounting.js';
   import { validateClient, clientRole, openingNet, validateOpening, missingCodes } from './clients.js';
   import { STATUSES, PRIORITIES, statusOf, eligibleContracts, caseStats, newCase, caseUpdate } from './legal.js';
   import { validateProduct, marginOf, UNITS } from './products.js';
   import { validateMovement, balance, transferPair, signedQty, parseSerials, validateSerialIssue, serialState } from './stock.js';
-  import { validateSupplier, validatePurchase, validateSupplierPayment, supplierDue } from './purchases.js';
+  import { validateSupplier, validatePurchase, validateSupplierPayment, supplierDue , splitDiscount } from './purchases.js';
   import { validateAsset, accumulatedDepreciation } from './fixed-assets.js';
   import { validateBranch, validateRep, validatePartner, distributeProfit } from './company.js';
   import { periodReport, toCSV, validateTemplate, renderTemplate } from './reports.js';
   import { whatsAppLink, assertNotLocked } from './whatsapp.js';
   import { reconcileSerials, assertStockOpen } from './stock-control.js';
   import { setLockDate, reconcileCash, COMPANY_TYPES } from './accounting-control.js';
-  import { validateVoucher, validateExpense, cashLedger, cashBalance } from './finance.js';
+  import { validateVoucher, validateExpense, cashLedger, cashBalance, accountBalances } from './finance.js';
   import { ACCOUNTS, validateEntry, derivedEntries, trialBalance, incomeStatement } from './accounting.js';
   import { validateSalesReturn, validatePurchaseReturn } from './returns.js';
   import { diffContract, editableFields, closedContract } from './contract-edit.js';
@@ -574,6 +582,8 @@
     if (key === 'dashboard') renderDashboard();
     else if (key === 'customers.list') renderClients();
     else if (key === 'customers.legal') renderLegal();
+    else if (key === 'fixedAssets.purchases') renderAssetPurchases();
+    else if (key === 'accounting.settings') renderAccountingSettings();
     else if (key === 'products.items') renderProducts();
     else if (key === 'stock.warehouses') renderWarehouses();
     else if (key === 'stock.openingBalances') renderStockAction('opening');
@@ -582,7 +592,7 @@
     else if (key === 'stock.contractIssue') renderContractIssue();
     else if (key === 'stock.serialTrace') renderSerialTrace();
     else if (key === 'purchases.suppliers') renderSuppliers();
-    else if (key === 'purchases.direct') renderPurchaseInvoice();
+    else if (key === 'purchases.direct') renderPurchases();
     else if (key === 'purchases.payments') renderSupplierPayments();
     else if (key === 'finance.cashbox') renderCashbox();
     else if (key === 'finance.vouchers') renderVouchers();
@@ -806,10 +816,22 @@
 
 
 
+  const accountOptions = (list, cur) => list.map(a => `<option value="${a.id}" ${a.id === cur ? 'selected' : ''}>${a.name}</option>`).join('');
+
+  // نافذة التحصيل: المبلغ والخزنة اللي داخل فيها
+  async function askCollection(totalDue) {
+    const accounts = await cashAccounts();
+    return new Promise((done) => {
+      const m = popup('تحصيل قسط', box('', `<small class="muted">المستحق ${fmt(totalDue)} ج.م</small><label>المبلغ المحصّل (ج.م)<input type="number" min="0" step="0.01" data-amount value="${(totalDue / 100).toFixed(2)}"></label><label>يدخل خزنة<select data-acc>${accountOptions(accounts)}</select></label>`) + '<button type="button" class="btn-primary" data-ok>تأكيد التحصيل</button>');
+      m.querySelector('[data-x]').onclick = () => { m.remove(); done(null); };
+      m.querySelector('[data-ok]').onclick = () => { const r = { amount: m.querySelector('[data-amount]').value, accountId: m.querySelector('[data-acc]').value }; m.remove(); done(r); };
+    });
+  }
+
   async function collectInstallment(inst, totalDue, onDone, msgEl) {
-    const raw = prompt(`المبلغ المحصّل (ج.م) — المستحق ${fmt(totalDue)}`, fmt(totalDue));
-    if (raw == null) return;
-    const piastres = Math.round(Number(raw) * 100);
+    const paid = await askCollection(totalDue);
+    if (!paid) return;
+    const piastres = Math.round(Number(paid.amount) * 100);
     try {
       const principal = Math.max(0, inst.amount - (inst.paidAmount || 0));
       const next = applyPayment({ ...inst, fineAccrued: Math.max(0, totalDue - principal) }, piastres, todayStr());
@@ -819,7 +841,7 @@
         lastCollectedBy: auth.currentUser?.uid || null, updatedAt: serverTimestamp(),
       });
       batch.set(doc(collection(db, 'payments')), {
-        installmentId: inst.id, contractId: inst.contractId, amount: piastres, date: todayStr(),
+        installmentId: inst.id, contractId: inst.contractId, amount: piastres, accountId: paid.accountId, date: todayStr(),
         by: auth.currentUser?.uid || null, createdAt: serverTimestamp(),
       });
       await batch.commit();
@@ -922,9 +944,10 @@
       </div>
       <div class="ccards" id="ci-list"></div>`;
 
+    const inRange = dateRange('ci-q', () => draw());
     const draw = () => {
       const q = query.trim();
-      const list = rows.filter(r => (filter === 'all' || r.status === filter) &&
+      const list = rows.filter(r => inRange(r.c.startDate) && (filter === 'all' || r.status === filter) &&
         (!q || (r.c.customerName || '').includes(q) || (r.c.device || '').includes(q) || shortId(r.c.id).includes(q.toUpperCase())));
       const cls = { open: 'ok', late: 'bad', closed: 'mute' };
       const lbl = { open: 'جاري', late: 'متأخر', closed: 'منتهي' };
@@ -1487,134 +1510,381 @@
     };
   }
 
-  async function renderSuppliers() {
+  const hx = (v) => String(v ?? '').replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+  const buyHead = (title, sub, btn, sec = 'المشتريات والموردين') => `<div class="lg-head"><div class="lg-top"><span class="lg-ico" style="--c:#818cf8"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 4h2l2.5 11h10L20 7H6M9 20h.01M17 20h.01"/></svg></span><div style="flex:1"><small style="color:#818cf8">${sec}</small><h2>${title}</h2><p class="muted">${sub}</p></div>${btn}</div></div>`;
+  const box = (title, body) => `<div class="pf-card" style="background:var(--panel);margin-bottom:14px"><b>${title}</b>${body}</div>`;
+  const grid = (body) => `<div class="buy-grid">${body}</div>`;
+  const popup = (title, body) => {
+    const bg = document.createElement('div'); bg.className = 'modal-bg';
+    bg.innerHTML = `<div class="modal pf" role="dialog" aria-modal="true" style="width:min(720px,100%)"><div class="pf-bar"><h3 style="flex:1">${title}</h3><button type="button" class="btn-small ghost" data-x>✕</button></div>${body}</div>`;
+    viewEl.appendChild(bg); bg.querySelector('[data-x]').onclick = () => bg.remove(); return bg;
+  };
+
+  async function renderAccountingSettings() {
     viewEl.innerHTML = '<p class="muted">جاري التحميل...</p>';
-    const { suppliers, purchases, payments } = await loadPurchasing();
-    const pret = (await getDocs(collection(db, 'purchaseReturns'))).docs.map(d => d.data());
-    viewEl.innerHTML = `
-      <div class="toolbar"><button class="btn-primary" id="su-new" type="button">مورد جديد</button></div>
-      <div id="su-form-box"></div>
-      <div class="table-wrap"><table>
-        <thead><tr><th>المورد</th><th>التليفون</th><th>العنوان</th><th>المستحق له</th></tr></thead>
-        <tbody>${suppliers.length ? suppliers.map(x => `<tr>
-          <td>${x.name}</td><td>${x.phone || '—'}</td><td>${x.address || '—'}</td>
-          <td><b>${fmt(supplierDue(purchases, payments, x.id, pret))}</b> ج.م</td></tr>`).join('')
-          : '<tr><td colspan="4" class="muted">مفيش موردين</td></tr>'}</tbody></table></div>`;
-    document.getElementById('su-new').onclick = () => {
-      const box = document.getElementById('su-form-box');
-      box.innerHTML = `
-        <form class="card-form" novalidate style="margin:16px 0">
-          <div class="grid">
-            <label>اسم المورد<input id="su-name"><small class="ferr" id="sue-name"></small></label>
-            <label>التليفون<input id="su-phone" inputmode="tel"><small class="ferr" id="sue-phone"></small></label>
-            <label>العنوان<input id="su-address"></label>
-          </div>
-          <div class="actions"><button class="btn-primary" id="su-save" type="button">حفظ المورد</button><small id="su-msg" class="muted"></small></div>
-        </form>`;
-      document.getElementById('su-save').onclick = async () => {
-        const r = validateSupplier({ name: document.getElementById('su-name').value, phone: document.getElementById('su-phone').value, address: document.getElementById('su-address').value });
-        document.querySelectorAll('[id^="sue-"]').forEach(e => e.textContent = '');
-        if (!r.ok) { for (const k in r.errors) document.getElementById('sue-' + k).textContent = r.errors[k]; return; }
-        try {
-          await addDoc(collection(db, 'suppliers'), { ...r.supplier, createdBy: who(), createdAt: serverTimestamp() });
-          renderSuppliers();
-        } catch (err) { document.getElementById('su-msg').textContent = 'مش قادر أحفظ المورد دلوقتي'; }
-      };
+    const { ACCOUNTS } = await import('./accounting.js');
+    const snap = await getDoc(doc(db, 'settings', 'accounting'));
+    const cfg = snap.exists() ? snap.data() : {};
+    const select = (id, label, value) => `<label>${label}<select id="${id}">${ACCOUNTS.filter(a => a.code !== '1000').map(a => `<option value="${a.code}" ${a.code === value ? 'selected' : ''}>${a.code} — ${a.name}</option>`).join('')}</select></label>`;
+    viewEl.innerHTML = `<div class="lg-head"><h2>إعدادات الحسابات</h2><p class="muted">الحساب المقابل للخزينة في قيود السندات.</p></div>
+      <div class="pf-card">${select('as-r', 'سند القبض', cfg.receiptAccount || '4300')}${select('as-p', 'سند الصرف', cfg.paymentAccount || '5200')}
+      <button class="btn-primary" type="button" id="as-save">حفظ</button><small id="as-msg" class="muted"></small></div>`;
+    document.getElementById('as-save').onclick = async () => {
+      const msg = document.getElementById('as-msg');
+      try {
+        await setDoc(doc(db, 'settings', 'accounting'), { receiptAccount: document.getElementById('as-r').value, paymentAccount: document.getElementById('as-p').value });
+        msg.textContent = 'تم الحفظ ✓';
+      } catch { msg.textContent = 'الحفظ للأدمن بس'; }
     };
   }
 
-  async function renderPurchaseInvoice() {
+  async function loadCash() {
+    const assets = (await getDocs(collection(db, 'fixedAssets'))).docs.map(d => d.data());
+    return { ...await loadCashBase(), assets };
+  }
+
+  // آجل الأصول بيدخل في رصيد المورد ودفعاته
+  async function withAssetDues() {
+    const pc = await loadPurchasing();
+    const rows = (await getDocs(collection(db, 'fixedAssets'))).docs.map(d => ({ id: d.id, ...d.data() })).filter(a => a.supplierId)
+      .map(a => ({ supplierId: a.supplierId, invoiceId: a.id, date: a.purchaseDate, total: a.cost, due: a.cost - (a.paidNow || 0) }));
+    return { ...pc, purchases: [...pc.purchases, ...rows] };
+  }
+
+  async function renderAssetPurchases() {
+    viewEl.innerHTML = '<p class="muted">جاري التحميل...</p>';
+    const assets = (await getDocs(collection(db, 'fixedAssets'))).docs.map(d => d.data()).filter(a => a.paidNow || a.supplierId).sort((a, b) => b.purchaseDate.localeCompare(a.purchaseDate));
+    const suppliers = (await loadPurchasing()).suppliers.filter(x => x.active !== false), accounts = await cashAccounts();
+    const field = (k, l, attr) => `<label>${l}<input data-f="${k}" ${attr}></label>`;
+    viewEl.innerHTML = buyHead('مشتريات الأصول الثابتة', 'المدفوع بيتخصم من الخزينة، والباقي آجل على المورد.', '')
+      + box('شراء أصل جديد', grid(field('name', 'اسم الأصل *', '') + field('cost', 'التكلفة (ج.م) *', 'type="number" min="0" step="0.01"') + field('usefulYears', 'العمر الإنتاجي (سنين) *', 'type="number" min="1" max="50" value="5"') + field('salvage', 'القيمة المتبقية', 'type="number" min="0" value="0"') + field('purchaseDate', 'تاريخ الشراء *', `type="date" value="${todayStr()}" max="${todayStr()}"`) + `<label>المورد<select data-f="supplierId"><option value="">بدون مورد (نقدي)</option>${opts(suppliers)}</select></label>` + field('paid', 'المدفوع (فاضي = الكل)', 'type="number" min="0" step="0.01"') + `<label>المدفوع من خزنة<select data-f="accountId">${accountOptions(accounts)}</select></label>`) + '<button type="button" class="btn-primary" id="ap-save">حفظ الشراء</button><small class="ferr" id="ap-msg"></small>')
+      + `<div class="table-wrap cl-card"><table><thead><tr><th>الأصل</th><th>التاريخ</th><th>المدفوع</th><th>الآجل</th></tr></thead><tbody>${assets.map(a => `<tr><td>${hx(a.name)}</td><td>${a.purchaseDate}</td><td>${fmt(a.paidNow || 0)}</td><td>${fmt(a.supplierId ? a.cost - (a.paidNow || 0) : 0)}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">مفيش مشتريات</td></tr>'}</tbody></table></div>`;
+    document.getElementById('ap-save').onclick = async (e) => {
+      const msg = document.getElementById('ap-msg'), f = {};
+      viewEl.querySelectorAll('[data-f]').forEach(x => f[x.dataset.f] = x.value);
+      let v;
+      try {
+        if (f.purchaseDate > todayStr()) throw new Error('تاريخ الشراء غير صحيح');
+        v = validateAsset({ name: f.name, cost: Math.round(Number(f.cost) * 100), usefulYears: Number(f.usefulYears), salvage: Math.round(Number(f.salvage) * 100), purchaseDate: f.purchaseDate });
+      } catch (err) { msg.textContent = err.message; return; }
+      const paidNow = f.paid === '' ? v.cost : Math.round(Number(f.paid) * 100);
+      if (paidNow < 0 || paidNow > v.cost) { msg.textContent = 'المدفوع لازم يكون بين صفر والتكلفة'; return; }
+      if (paidNow < v.cost && !f.supplierId) { msg.textContent = 'اختار المورد عشان تسجل آجل'; return; }
+      e.target.disabled = true;
+      try { await addDoc(collection(db, 'fixedAssets'), { ...v, supplierId: f.supplierId, accountId: f.accountId, paidNow, createdBy: who(), createdAt: serverTimestamp() }); renderAssetPurchases(); }
+      catch { e.target.disabled = false; msg.textContent = 'مش قادر أحفظ دلوقتي'; }
+    };
+  }
+
+  // فلتر من/إلى جنب خانة البحث
+  function dateRange(searchId, redraw) {
+    const search = document.getElementById(searchId);
+    const inputs = ['من تاريخ', 'إلى تاريخ'].map(t => { const x = document.createElement('input'); x.type = 'date'; x.title = t; x.setAttribute('aria-label', t); x.oninput = redraw; return x; });
+    search.after(...inputs);
+    return (d) => (!inputs[0].value || d >= inputs[0].value) && (!inputs[1].value || d <= inputs[1].value);
+  }
+
+  // مسودات المرتجعات: بتحفظ خانات الفورم بس، من غير أثر على المخزون أو الأرصدة
+  const openDraft = {};
+  async function dropDraft(kind) {
+    if (!openDraft[kind]) return;
+    try { await deleteDoc(doc(db, 'returnDrafts', openDraft[kind])); openDraft[kind] = null; } catch { alert('المرتجع اتحفظ، بس المسودة لسه موجودة. احذفها ومتعتمدهاش تاني'); }
+  }
+  async function returnDrafts(kind, rerender) {
+    openDraft[kind] = null;
+    const save = document.getElementById(kind + '-save');
+    const fields = () => [...viewEl.querySelectorAll(`input[id^="${kind}-"], select[id^="${kind}-"], textarea[id^="${kind}-"]`)].filter(e => !e.readOnly);
+    let list = [];
+    try { list = (await getDocs(collection(db, 'returnDrafts'))).docs.map(d => ({ id: d.id, ...d.data() })).filter(d => d.kind === kind); } catch { return; }
+    const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'btn-small ghost'; btn.textContent = 'حفظ كمسودة';
+    save.after(btn);
+    btn.onclick = async () => {
+      const data = { kind, fields: Object.fromEntries(fields().map(e => [e.id, e.value])), date: todayStr(), by: who() };
+      btn.disabled = true;
+      try {
+        if (openDraft[kind]) await updateDoc(doc(db, 'returnDrafts', openDraft[kind]), data);
+        else await addDoc(collection(db, 'returnDrafts'), data);
+        rerender();
+      } catch { btn.disabled = false; alert('مش قادر أحفظ المسودة'); }
+    };
+    if (!list.length) return;
+    const wrap = document.createElement('div'); wrap.className = 'pf-card';
+    wrap.innerHTML = '<b>المسودات</b>' + list.map(d => `<div class="pf-row"><span>${d.date}</span><span><button type="button" class="btn-small" data-o="${d.id}">فتح</button> <button type="button" class="btn-small ghost" data-r="${d.id}">حذف</button></span></div>`).join('');
+    viewEl.appendChild(wrap);
+    wrap.querySelectorAll('[data-o]').forEach(b => b.onclick = () => {
+      const d = list.find(x => x.id === b.dataset.o);
+      openDraft[kind] = d.id;
+      fields().forEach(e => { if (e.id in d.fields) { e.value = d.fields[e.id]; e.dispatchEvent(new Event('input')); e.dispatchEvent(new Event('change')); } });
+    });
+    wrap.querySelectorAll('[data-r]').forEach(b => b.onclick = async () => { try { await deleteDoc(doc(db, 'returnDrafts', b.dataset.r)); rerender(); } catch { alert('مش قادر أحذف'); } });
+  }
+
+  async function renderSuppliers() {
+    viewEl.innerHTML = '<p class="muted">جاري التحميل...</p>';
+    const { suppliers, purchases, payments } = await withAssetDues();
+    const pret = (await getDocs(collection(db, 'purchaseReturns'))).docs.map(d => d.data());
+    viewEl.innerHTML = buyHead('الموردون', `نظّم بيانات الموردين وتابع أرصدتهم · ${suppliers.length} مورد`, '<button class="btn-primary" id="su-new" type="button">+ إضافة مورد</button>')
+      + box('البحث في الموردين', '<div class="lg-filters" style="margin:0"><label><input id="su-q" placeholder="اسم المورد، المسؤول، الهاتف أو البريد"></label></div>')
+      + '<div class="table-wrap cl-card"><table><thead><tr><th>المورد</th><th>المسؤول</th><th>دائن</th><th>مدين</th><th>الرصيد</th><th>الحالة</th><th>الإجراءات</th></tr></thead><tbody id="su-body"></tbody></table></div>';
+    const form = async (x) => {
+      const branches = (await getDocs(collection(db, 'branches'))).docs.map(d => ({ id: d.id, ...d.data() }));
+      const inp = (k, l, ph = '') => `<label>${l}<input data-f="${k}" value="${hx(x?.[k])}" placeholder="${ph}"></label>`;
+      const m = popup(x ? 'تعديل مورد' : 'إضافة مورد جديد',
+        box('البيانات الأساسية', grid(inp('name', 'اسم المورد *') + inp('contact', 'الشخص المسؤول') + `<label>حالة المورد<select data-f="active"><option value="1">نشط</option><option value="0" ${x?.active === false ? 'selected' : ''}>غير نشط</option></select></label><label>نطاق الاستخدام<select data-f="branchId"><option value="">كل فروع الشركة</option>${branches.map(b => `<option value="${b.id}" ${x?.branchId === b.id ? 'selected' : ''}>${hx(b.name)}</option>`).join('')}</select></label>`))
+        + box('بيانات التواصل', grid(inp('phone', 'رقم الهاتف', '01xxxxxxxxx') + inp('email', 'البريد الإلكتروني') + inp('address', 'العنوان')))
+        + box('ملاحظات داخلية', `<label><textarea data-f="notes" rows="3">${hx(x?.notes)}</textarea></label>`)
+        + '<small class="ferr" data-msg></small><button type="button" class="btn-primary" data-ok>حفظ المورد</button>');
+      const ok = m.querySelector('[data-ok]'), msg = m.querySelector('[data-msg]');
+      ok.onclick = async () => {
+        const f = {}; m.querySelectorAll('[data-f]').forEach(e => f[e.dataset.f] = e.value.trim());
+        const r = validateSupplier(f);
+        if (!r.ok) { msg.textContent = Object.values(r.errors).join(' · '); return; }
+        const data = { ...r.supplier, contact: f.contact, email: f.email, notes: f.notes, branchId: f.branchId, active: f.active === '1' };
+        ok.disabled = true;
+        try {
+          if (x) await updateDoc(doc(db, 'suppliers', x.id), data);
+          else await addDoc(collection(db, 'suppliers'), { ...data, createdBy: who(), createdAt: serverTimestamp() });
+          renderSuppliers();
+        } catch { ok.disabled = false; msg.textContent = 'مش قادر أحفظ. تأكد إن firestore.rules منشورة'; }
+      };
+    };
+    const statement = (x) => {
+      const mine = (l) => l.filter(i => i.supplierId === x.id);
+      const rows = [...mine(purchases).map(p => [p.date, 'فاتورة شراء (آجل)', p.due || 0]), ...mine(payments).map(p => [p.date, 'دفعة', -p.amount]), ...mine(pret).map(p => [p.date, 'مرتجع', -(p.credit || 0)])]
+        .sort((p, q) => String(p[0]).localeCompare(String(q[0])));
+      popup('كشف حساب: ' + hx(x.name), `<div class="table-wrap"><table><thead><tr><th>التاريخ</th><th>البيان</th><th>المبلغ</th></tr></thead><tbody>${rows.map(([d, l, v]) => `<tr><td>${hx(d)}</td><td>${l}</td><td>${fmt(v)}</td></tr>`).join('') || '<tr><td colspan="3">مفيش حركات</td></tr>'}</tbody></table></div>`);
+    };
+    const draw = () => {
+      const q = document.getElementById('su-q').value.trim();
+      const list = suppliers.filter(x => !q || [x.name, x.contact, x.phone, x.email].join(' ').includes(q));
+      document.getElementById('su-body').innerHTML = list.map(x => {
+        const credit = purchases.filter(p => p.supplierId === x.id).reduce((t, p) => t + (p.due || 0), 0), due = supplierDue(purchases, payments, x.id, pret);
+        return `<tr><td><b>${hx(x.name)}</b><br><small class="muted">${hx(x.phone)}</small></td><td>${hx(x.contact) || 'غير محدد'}</td><td>${fmt(credit)}</td><td>${fmt(credit - due)}</td><td><b>${fmt(due)}</b></td><td><span class="tag">${x.active === false ? 'غير نشط' : 'نشط'}</span></td>
+          <td style="white-space:nowrap">${[['view', 'كشف الحساب'], ['edit', 'تعديل'], ['power', x.active === false ? 'تفعيل' : 'إيقاف']].map(([k, l]) => `<button type="button" class="btn-small ghost" data-a="${k}" data-id="${x.id}">${l}</button>`).join(' ')}</td></tr>`;
+      }).join('') || '<tr><td colspan="7" class="muted">مفيش موردين</td></tr>';
+      document.querySelectorAll('[data-a]').forEach(btn => btn.onclick = async () => {
+        const x = suppliers.find(i => i.id === btn.dataset.id);
+        if (btn.dataset.a === 'view') return statement(x);
+        if (btn.dataset.a === 'edit') return form(x);
+        try { await updateDoc(doc(db, 'suppliers', x.id), { active: x.active === false }); renderSuppliers(); } catch { alert('مش قادر أغيّر الحالة'); }
+      });
+    };
+    document.getElementById('su-q').oninput = draw;
+    document.getElementById('su-new').onclick = () => form();
+    draw();
+  }
+
+  async function renderPurchases() {
+    viewEl.innerHTML = '<p class="muted">جاري التحميل...</p>';
+    const [{ suppliers, purchases }, { warehouses, products }] = await Promise.all([loadPurchasing(), loadStock()]);
+    const name = (l, id) => hx(l.find(x => x.id === id)?.name || '—');
+    let drafts = [];
+    try { drafts = (await getDocs(collection(db, 'purchaseDrafts'))).docs.map(d => ({ id: d.id, ...d.data() })); } catch { /* القواعد لسه ما اتنشرتش */ }
+    const docs = new Map();
+    purchases.forEach(p => { const k = p.invoiceId || p.id; if (!docs.has(k)) docs.set(k, []); docs.get(k).push(p); });
+    viewEl.innerHTML = buyHead('المشتريات المباشرة', `فواتير شراء المخزون وقيمها · ${docs.size} فاتورة`, '<button class="btn-primary" id="pu-new" type="button">+ فاتورة جديدة</button>')
+      + box('البحث والتصفية', `<div class="lg-filters" style="margin:0"><label>البحث<input id="pu-q" placeholder="رقم المستند أو فاتورة المورد أو المورد"></label><label>المخزن<select id="pu-w"><option value="">كل المخازن</option>${opts(warehouses)}</select></label><label>من تاريخ<input type="date" id="pu-from"></label><label>إلى تاريخ<input type="date" id="pu-to"></label></div>`)
+      + (drafts.length ? box('مسودات بانتظار الاعتماد', drafts.map(d => `<div class="pf-row"><span>${name(suppliers, d.supplierId)} · ${hx(d.date)} · ${d.lines.length} بند</span><span><button type="button" class="btn-small" data-d="${d.id}">فتح</button> <button type="button" class="btn-small ghost" data-dd="${d.id}">حذف</button></span></div>`).join('')) : '')
+      + '<div class="table-wrap cl-card"><table><thead><tr><th>المستند</th><th>المورد والمخزن</th><th>التاريخ</th><th>البنود</th><th>الإجمالي</th><th>الآجل</th><th></th></tr></thead><tbody id="pu-body"></tbody></table></div>';
+    const val = (id) => document.getElementById(id).value;
+    const draw = () => {
+      const q = val('pu-q').trim().toUpperCase(), w = val('pu-w'), from = val('pu-from'), to = val('pu-to');
+      const list = [...docs].filter(([k, l]) => { const p = l[0];
+        return (!w || p.warehouseId === w) && (!from || p.date >= from) && (!to || p.date <= to) && (!q || [k.slice(0, 6), p.supplierRef, suppliers.find(x => x.id === p.supplierId)?.name].join(' ').toUpperCase().includes(q)); })
+        .sort((x, y) => String(y[1][0].date).localeCompare(String(x[1][0].date)));
+      const sum = (l, k) => l.reduce((t, p) => t + (p[k] || 0), 0);
+      document.getElementById('pu-body').innerHTML = list.map(([k, l]) => `<tr><td><b>#${k.slice(0, 6).toUpperCase()}</b><br><small class="muted">${hx(l[0].supplierRef)}</small></td><td><b>${name(suppliers, l[0].supplierId)}</b><br><small class="muted">${name(warehouses, l[0].warehouseId)}</small></td><td>${l[0].date}</td><td>${l.length}</td><td><b>${fmt(sum(l, 'total'))}</b></td><td>${fmt(sum(l, 'due'))}</td><td><button type="button" class="btn-small ghost" data-v="${k}">عرض</button></td></tr>`).join('') || '<tr><td colspan="7" class="muted">مفيش فواتير</td></tr>';
+      document.querySelectorAll('[data-v]').forEach(b => b.onclick = () => popup('فاتورة #' + b.dataset.v.slice(0, 6).toUpperCase(),
+        docs.get(b.dataset.v).map(p => `<div class="pf-row"><span>${name(products, p.productId)} × ${p.qty}</span><b>${fmt(p.total)} ج.م</b></div>`).join('') + `<p class="muted">${hx(docs.get(b.dataset.v)[0].notes)}</p>`));
+    };
+    ['pu-q', 'pu-w', 'pu-from', 'pu-to'].forEach(id => document.getElementById(id).oninput = draw);
+    document.getElementById('pu-new').onclick = () => renderPurchaseInvoice();
+    viewEl.querySelectorAll('[data-d]').forEach(b => b.onclick = () => renderPurchaseInvoice(drafts.find(d => d.id === b.dataset.d)));
+    viewEl.querySelectorAll('[data-dd]').forEach(b => b.onclick = async () => { try { await deleteDoc(doc(db, 'purchaseDrafts', b.dataset.dd)); renderPurchases(); } catch { alert('مش قادر أحذف'); } });
+    draw();
+  }
+
+  async function renderPurchaseInvoice(draft) {
     viewEl.innerHTML = '<p class="muted">جاري التحميل...</p>';
     const [pc, st] = await Promise.all([loadPurchasing(), loadStock()]);
-    const { suppliers } = pc;
-    const { warehouses, products, movements } = st;
-    if (!suppliers.length || !products.length || !warehouses.length) {
-      viewEl.innerHTML = '<p class="muted">لازم يكون عندك مورد وصنف ومخزن الأول</p>'; return;
-    }
-    viewEl.innerHTML = `
-      <h2 style="margin:0 0 12px">فاتورة شراء</h2>
-      <form class="card-form" novalidate><div class="grid">
-        <label>المورد<select id="pi-supplier">${opts(suppliers)}</select></label>
-        <label>الصنف<select id="pi-product">${opts(products)}</select></label>
-        <label>المخزن<select id="pi-warehouse">${opts(warehouses)}</select></label>
-        <label>الكمية<input id="pi-qty" type="number" min="1" step="1" value="1"></label>
-        <label>سعر الوحدة (ج.م)<input id="pi-cost" type="number" min="0" step="0.01"></label>
-        <label>المدفوع نقداً (ج.م)<input id="pi-paid" type="number" min="0" step="0.01" value="0"></label>
-        <label id="pi-serial-box" style="display:none">السيريالات (سطر لكل جهاز)<textarea id="pi-serials" rows="4"></textarea></label>
-      </div>
-      <p class="muted" id="pi-sum"></p>
-      <div class="actions"><button class="btn-primary" id="pi-save" type="button">حفظ الفاتورة</button><small id="pi-msg" class="muted"></small></div>
-      </form>`;
+    const suppliers = pc.suppliers.filter(x => x.active !== false), { warehouses, products } = st;
+    const accounts = await cashAccounts();
+    if (!suppliers.length || !products.length || !warehouses.length) { viewEl.innerHTML = '<div class="empty">لازم يكون عندك مورد نشط وصنف ومخزن الأول</div>'; return; }
+    viewEl.innerHTML = buyHead('فاتورة شراء جديدة', 'المسودة مبتأثرش على المخزون ولا رصيد المورد غير بعد الاعتماد.', '<button class="btn-small ghost" type="button" data-back>رجوع للقائمة</button>')
+      + box('بيانات الفاتورة', grid(`<label>المورد *<select id="pi-supplier">${opts(suppliers)}</select></label><label>المخزن *<select id="pi-warehouse">${opts(warehouses)}</select></label><label>رقم فاتورة المورد<input id="pi-ref" placeholder="اختياري"></label><label>تاريخ الفاتورة *<input type="date" id="pi-date" value="${todayStr()}" max="${todayStr()}"></label>`) + '<label class="modal-like">ملاحظات<textarea id="pi-notes" rows="2" class="buy-notes"></textarea></label>')
+      + box('منتجات الفاتورة', '<div id="pi-lines"></div><button class="btn-primary" type="button" id="pi-add">+ إضافة منتج</button>')
+      + box('ملخص الفاتورة', grid('<label>الإجمالي<input id="pi-total" readonly></label><label>المدفوع نقداً<input id="pi-paid" type="number" min="0" step="0.01" value="0"></label><label>الخصم<input id="pi-disc" type="number" min="0" step="0.01" value="0"></label><label>نوع الخصم<select id="pi-dtype"><option value="amount">مبلغ</option><option value="percent">نسبة %</option></select></label><label>صافي الفاتورة<input id="pi-net" readonly></label><label>الآجل<input id="pi-due" readonly></label>' + `<label>المدفوع من خزنة<select id="pi-acc">${accountOptions(accounts)}</select></label>`))
+      + '<div class="pf-bar"><button class="btn-primary" id="pi-save" type="button">حفظ واعتماد</button><button class="btn-small ghost" id="pi-draft" type="button">حفظ كمسودة</button><button class="btn-small ghost" type="button" data-back>إلغاء</button><small id="pi-msg" class="ferr"></small></div>';
+    const $ = (id) => document.getElementById(id);
     const toP = (v) => Math.round(Number(v || 0) * 100);
+    const lines = () => [...viewEl.querySelectorAll('.buy-line')];
+    const get = (row, k) => row.querySelector(`[data-l="${k}"]`);
+    const discountOf = (total) => $('pi-dtype').value === 'percent' ? Math.round(total * Number($('pi-disc').value || 0) / 100) : toP($('pi-disc').value);
     const refresh = () => {
-      const p = products.find(x => x.id === document.getElementById('pi-product').value);
-      document.getElementById('pi-serial-box').style.display = p?.trackSerial ? '' : 'none';
-      const total = toP(document.getElementById('pi-cost').value) * Number(document.getElementById('pi-qty').value || 0);
-      document.getElementById('pi-sum').textContent = `إجمالي الفاتورة: ${fmt(total)} ج.م — الآجل: ${fmt(total - toP(document.getElementById('pi-paid').value))} ج.م`;
+      let total = 0;
+      lines().forEach(row => {
+        const t = toP(get(row, 'cost').value) * Number(get(row, 'qty').value || 0); total += t;
+        get(row, 'sum').value = fmt(t);
+        get(row, 'serials').parentElement.hidden = !products.find(p => p.id === get(row, 'product').value)?.trackSerial;
+      });
+      const net = total - discountOf(total);
+      $('pi-total').value = fmt(total); $('pi-net').value = fmt(net); $('pi-due').value = fmt(net - toP($('pi-paid').value));
     };
-    viewEl.querySelectorAll('input,select').forEach(el => el.addEventListener('input', refresh));
-    viewEl.querySelectorAll('select').forEach(el => el.addEventListener('change', refresh));
-    refresh();
-
-    document.getElementById('pi-save').onclick = async () => {
-      const msg = document.getElementById('pi-msg');
-      const supplierId = document.getElementById('pi-supplier').value;
-      const productId = document.getElementById('pi-product').value;
-      const warehouseId = document.getElementById('pi-warehouse').value;
-      const qty = Number(document.getElementById('pi-qty').value);
-      const unitCost = toP(document.getElementById('pi-cost').value);
-      const paidNow = toP(document.getElementById('pi-paid').value);
-      const p = products.find(x => x.id === productId);
-      const serials = parseSerials(document.getElementById('pi-serials').value);
+    const addLine = () => {
+      const row = document.createElement('div'); row.className = 'buy-line buy-grid';
+      row.innerHTML = `<label>المنتج *<select data-l="product">${opts(products)}</select></label><label>الكمية *<input data-l="qty" type="number" min="1" value="1"></label><label>تكلفة الوحدة *<input data-l="cost" type="number" min="0" step="0.01"></label><label>إجمالي البند<input data-l="sum" readonly></label><label>السيريالات (سطر لكل جهاز)<textarea data-l="serials" rows="2"></textarea></label><button type="button" class="btn-small ghost" data-rm>حذف البند</button>`;
+      $('pi-lines').appendChild(row);
+      row.oninput = refresh;
+      row.querySelector('[data-rm]').onclick = () => { if (lines().length > 1) { row.remove(); refresh(); } };
+      refresh();
+    };
+    $('pi-add').onclick = () => { if (lines().length < 100) addLine(); };
+    $('pi-paid').oninput = $('pi-disc').oninput = $('pi-dtype').onchange = refresh;
+    viewEl.querySelectorAll('[data-back]').forEach(b => b.onclick = renderPurchases);
+    const FIELDS = { supplierId: 'pi-supplier', warehouseId: 'pi-warehouse', date: 'pi-date', ref: 'pi-ref', notes: 'pi-notes', paid: 'pi-paid', discount: 'pi-disc', discountType: 'pi-dtype', accountId: 'pi-acc' };
+    if (draft) {
+      Object.entries(FIELDS).forEach(([k, id]) => $(id).value = draft[k] ?? (k === 'accountId' ? 'main' : ''));
+      draft.lines.forEach(l => { addLine(); const row = lines().at(-1); Object.entries(l).forEach(([k, v]) => get(row, k).value = v); });
+      refresh();
+    } else addLine();
+    $('pi-draft').onclick = async () => {
+      const data = { lines: lines().map(row => Object.fromEntries(['product', 'qty', 'cost', 'serials'].map(k => [k, get(row, k).value]))), by: who() };
+      Object.entries(FIELDS).forEach(([k, id]) => data[k] = $(id).value);
+      $('pi-draft').disabled = true;
       try {
-        const inv = validatePurchase({ supplierId, productId, warehouseId, qty, unitCost, paidNow, serials, trackSerial: !!p?.trackSerial });
-        const batch = writeBatch(db);
-        const pRef = doc(collection(db, 'purchases'));
-        batch.set(pRef, { supplierId, productId, warehouseId, qty, unitCost, total: inv.total, paidNow: inv.paidNow, due: inv.due, date: todayStr(), by: who(), createdAt: serverTimestamp() });
-        batch.set(doc(collection(db, 'stockMovements')), { type: 'in', productId, warehouseId, qty, delta: qty, purchaseId: pRef.id, date: todayStr(), by: who(), createdAt: serverTimestamp() });
-        serials.forEach(sn => batch.set(doc(collection(db, 'serialEvents')), { serial: sn, status: 'in_stock', warehouseId, productId, purchaseId: pRef.id, at: todayStr(), by: who() }));
+        if (draft) await updateDoc(doc(db, 'purchaseDrafts', draft.id), data);
+        else await addDoc(collection(db, 'purchaseDrafts'), data);
+        renderPurchases();
+      } catch { $('pi-draft').disabled = false; $('pi-msg').textContent = 'مش قادر أحفظ المسودة. تأكد إن firestore.rules منشورة'; }
+    };
+    $('pi-save').onclick = async () => {
+      const msg = $('pi-msg'); msg.textContent = '';
+      let prepared;
+      try {
+        const supplierId = $('pi-supplier').value, warehouseId = $('pi-warehouse').value, date = $('pi-date').value;
+        if (!date || date > todayStr()) throw new Error('تاريخ الفاتورة غير صحيح');
+        let paid = toP($('pi-paid').value);
+        const gross = lines().map(row => toP(get(row, 'cost').value) * Number(get(row, 'qty').value || 0));
+        const shares = splitDiscount(gross, discountOf(gross.reduce((a, c) => a + c, 0)));
+        const sup = suppliers.find(x => x.id === supplierId), wh = warehouses.find(x => x.id === warehouseId);
+        if (sup?.branchId && wh?.branchId && sup.branchId !== wh.branchId) throw new Error('المورد ده مش متاح لفرع المخزن المختار');
+        const used = new Set(), sns = new Set();
+        prepared = lines().map((row, n) => {
+          const productId = get(row, 'product').value, p = products.find(x => x.id === productId);
+          if (used.has(productId)) throw new Error('نفس المنتج متكرر في الفاتورة');
+          used.add(productId);
+          const qty = Number(get(row, 'qty').value), unitCost = toP(get(row, 'cost').value);
+          const serials = p?.trackSerial ? parseSerials(get(row, 'serials').value) : [];
+          serials.forEach(sn => { if (sns.has(sn)) throw new Error('سيريال متكرر: ' + sn); sns.add(sn); });
+          // المدفوع بيتوزع على البنود بالترتيب
+          const net = qty * unitCost - shares[n];
+          const paidNow = Math.max(0, Math.min(paid, net)); paid -= paidNow;
+          validatePurchase({ supplierId, productId, warehouseId, qty, unitCost, paidNow, serials, trackSerial: !!p?.trackSerial });
+          // unitCost المحفوظ بعد الخصم عشان المرتجع والتكلفة ميزيدوش
+          return { data: { supplierId, productId, warehouseId, qty, unitCost: Math.floor(net / qty), grossUnitCost: unitCost, discount: shares[n], total: net, paidNow, due: net - paidNow, date }, serials };
+        });
+        if (paid !== 0) throw new Error('المدفوع لازم يكون بين صفر والإجمالي');
+      } catch (err) { msg.textContent = err.message; return; }
+      $('pi-save').disabled = true;
+      try {
+        const batch = writeBatch(db), invoiceId = doc(collection(db, 'purchases')).id;
+        prepared.forEach(({ data, serials }) => {
+          const ref = doc(collection(db, 'purchases')), { productId, warehouseId, qty, date } = data;
+          batch.set(ref, { ...data, accountId: $('pi-acc').value, invoiceId, supplierRef: $('pi-ref').value.trim(), notes: $('pi-notes').value.trim(), by: who(), createdAt: serverTimestamp() });
+          batch.set(doc(collection(db, 'stockMovements')), { type: 'in', productId, warehouseId, qty, delta: qty, purchaseId: ref.id, date, by: who(), createdAt: serverTimestamp() });
+          serials.forEach(sn => batch.set(doc(collection(db, 'serialEvents')), { serial: sn, status: 'in_stock', warehouseId, productId, purchaseId: ref.id, at: date, by: who() }));
+        });
+        if (draft) batch.delete(doc(db, 'purchaseDrafts', draft.id));
         await guardStock('movement'); await batch.commit();
-        msg.textContent = 'تم حفظ الفاتورة ✓';
-        setTimeout(renderPurchaseInvoice, 400);
-      } catch (err) {
-        msg.textContent = err.message.includes('لازم') || err.message.includes('المورد') || err.message.includes('الصنف') || err.message.includes('المخزن') || err.message.includes('الكمية') || err.message.includes('المدفوع') || err.message.includes('مش بيتتبع') || err.message.includes('بالقروش') || err.message.includes('أكبر من صفر') || err.message.includes('ومش سالب') ? err.message : 'مش قادر أحفظ الفاتورة دلوقتي';
-      }
+        renderPurchases();
+      } catch { $('pi-save').disabled = false; msg.textContent = 'مش قادر أحفظ الفاتورة دلوقتي'; }
     };
   }
 
   async function renderSupplierPayments() {
     viewEl.innerHTML = '<p class="muted">جاري التحميل...</p>';
-    const { suppliers, purchases, payments } = await loadPurchasing();
-    if (!suppliers.length) { viewEl.innerHTML = '<p class="muted">مفيش موردين</p>'; return; }
-    viewEl.innerHTML = `
-      <h2 style="margin:0 0 12px">دفعة لمورد</h2>
-      <form class="card-form" novalidate><div class="grid">
-        <label>المورد<select id="sp-supplier">${opts(suppliers)}</select></label>
-        <label>المستحق له الآن<input id="sp-due" readonly></label>
-        <label>المبلغ المدفوع (ج.م)<input id="sp-amount" type="number" min="0" step="0.01"></label>
-      </div>
-      <div class="actions"><button class="btn-primary" id="sp-save" type="button">سجل الدفعة</button><small id="sp-msg" class="muted"></small></div>
-      </form>`;
-    const pret = (await getDocs(collection(db, 'purchaseReturns'))).docs.map(d => d.data());
-    const dueOf = () => supplierDue(purchases, payments, document.getElementById('sp-supplier').value, pret);
-    const showDue = () => { document.getElementById('sp-due').value = fmt(dueOf()) + ' ج.م'; };
-    document.getElementById('sp-supplier').onchange = showDue;
-    showDue();
-    document.getElementById('sp-save').onclick = async () => {
-      const msg = document.getElementById('sp-msg');
-      try {
-        const amount = validateSupplierPayment(Math.round(Number(document.getElementById('sp-amount').value) * 100), dueOf());
-        await addDoc(collection(db, 'supplierPayments'), { supplierId: document.getElementById('sp-supplier').value, amount, date: todayStr(), by: who(), createdAt: serverTimestamp() });
-        renderSupplierPayments();
-      } catch (err) {
-        msg.textContent = err.message.includes('المبلغ') ? err.message : 'مش قادر أسجل الدفعة دلوقتي';
-      }
+    const { suppliers, purchases, payments } = await withAssetDues();
+    const read = async (n) => { try { return (await getDocs(collection(db, n))).docs.map(d => ({ id: d.id, ...d.data() })); } catch { return []; } };
+    const [pret, drafts] = await Promise.all([read('purchaseReturns'), read('supplierPaymentDrafts')]);
+    const METHODS = { cash: 'نقدي', bank: 'تحويل بنكي', wallet: 'محفظة', other: 'أخرى' };
+    const dueOf = (id) => supplierDue(purchases, payments, id, pret);
+    const nameOf = (id) => hx(suppliers.find(x => x.id === id)?.name || '—');
+    const openInvoices = (id) => {
+      const m = new Map();
+      purchases.filter(p => p.supplierId === id).forEach(p => { const k = p.invoiceId || p.id, v = m.get(k) || { id: k, open: 0, date: p.date }; v.open += p.due || 0; m.set(k, v); });
+      payments.forEach(p => Object.entries(p.allocations || {}).forEach(([k, v]) => { if (m.has(k)) m.get(k).open -= v; }));
+      return [...m.values()].filter(v => v.open > 0).sort((a, b) => a.date.localeCompare(b.date));
     };
+    const owed = suppliers.filter(x => dueOf(x.id) > 0);
+    const month = payments.filter(p => p.date.slice(0, 7) === todayStr().slice(0, 7));
+    const sum = (l) => l.reduce((t, p) => t + p.amount, 0);
+    const loose = sum(payments) - payments.reduce((t, p) => t + Object.values(p.allocations || {}).reduce((a, c) => a + c, 0), 0);
+    const stat = (l, v) => `<div class="lg-stat"><div>${l}</div><b>${v}</b></div>`;
+    let tab = 'due';
+    viewEl.innerHTML = buyHead('دفعات الموردين', 'المستحق لكل مورد وسجل الدفعات.', '<button class="btn-primary" type="button" id="sp-new">+ دفعة جديدة</button>')
+      + `<div class="lg-stats">${stat('المستحق للموردين', fmt(owed.reduce((t, x) => t + dueOf(x.id), 0)))}${stat('المدفوع هذا الشهر', fmt(sum(month)))}${stat('مسودات بانتظار الاعتماد', drafts.length)}${stat('مدفوع غير موزع على فواتير', fmt(loose))}</div>`
+      + box('', '<div class="lg-filters" style="margin:0"><button type="button" class="btn-small ghost" data-tab="due">المستحق للموردين</button><button type="button" class="btn-small ghost" data-tab="log">سجل الدفعات</button><label><input id="sp-q" placeholder="ابحث باسم المورد أو رقم الهاتف"></label></div>')
+      + '<div class="table-wrap cl-card"><table id="sp-table"></table></div>';
+
+    const form = async (id, draft) => {
+      const inv = openInvoices(id), accounts = await cashAccounts();
+      const m = popup('تسجيل دفعة: ' + nameOf(id), box('', grid(`<label>تاريخ الدفع<input type="date" data-f="date" value="${draft?.date || todayStr()}" max="${todayStr()}"></label><label>قيمة الدفعة<input type="number" min="0" step="0.01" data-f="amount" value="${draft ? draft.amount / 100 : ''}"></label><label>طريقة الدفع<select data-f="method">${Object.entries(METHODS).map(([k, l]) => `<option value="${k}" ${draft?.method === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label><label>الرقم المرجعي<input data-f="ref" value="${hx(draft?.ref)}"></label><label>الحساب المسحوب منه<select data-f="accountId">${accountOptions(accounts, draft?.accountId)}</select></label>`) + `<small class="muted">المستحق الآن: ${fmt(dueOf(id))} ج.م</small><span><input type="checkbox" data-over> السماح بدفعة أكبر من المستحق (الزيادة رصيد للشركة)</span>`)
+        + box('توزيع الدفعة على الفواتير (اختياري)', inv.map(v => `<label>#${v.id.slice(0, 6).toUpperCase()} · ${v.date} · المفتوح ${fmt(v.open)}<input type="number" min="0" step="0.01" data-al="${v.id}" value="${draft?.allocations?.[v.id] ? draft.allocations[v.id] / 100 : ''}"></label>`).join('') || '<small class="muted">مفيش فواتير مفتوحة</small>')
+        + box('ملاحظات', `<label><textarea data-f="notes" rows="2">${hx(draft?.notes)}</textarea></label>`)
+        + '<small class="ferr" data-msg></small><div class="pf-bar"><button type="button" class="btn-primary" data-ok="post">حفظ واعتماد</button><button type="button" class="btn-small ghost" data-ok="draft">حفظ كمسودة</button></div>');
+      m.querySelectorAll('[data-ok]').forEach(btn => btn.onclick = async () => {
+        const msg = m.querySelector('[data-msg]'), f = {};
+        m.querySelectorAll('[data-f]').forEach(e => f[e.dataset.f] = e.value.trim());
+        const data = { ...f, supplierId: id, amount: Math.round(Number(f.amount) * 100), allocations: {}, by: who() };
+        try {
+          if (!data.date || data.date > todayStr()) throw new Error('تاريخ الدفع غير صحيح');
+          m.querySelectorAll('[data-al]').forEach(e => {
+            const v = Math.round(Number(e.value) * 100);
+            if (v < 0 || v > inv.find(x => x.id === e.dataset.al).open) throw new Error('التوزيع أكبر من المفتوح على الفاتورة');
+            if (v) data.allocations[e.dataset.al] = v;
+          });
+          if (Object.values(data.allocations).reduce((a, c) => a + c, 0) > data.amount) throw new Error('التوزيع أكبر من قيمة الدفعة');
+          validateSupplierPayment(data.amount, m.querySelector('[data-over]').checked ? Infinity : dueOf(id));
+        } catch (err) { msg.textContent = err.message; return; }
+        btn.disabled = true;
+        try {
+          if (btn.dataset.ok === 'draft') {
+            if (draft) await updateDoc(doc(db, 'supplierPaymentDrafts', draft.id), data);
+            else await addDoc(collection(db, 'supplierPaymentDrafts'), data);
+          } else {
+            const batch = writeBatch(db);
+            batch.set(doc(collection(db, 'supplierPayments')), { ...data, createdAt: serverTimestamp() });
+            if (draft) batch.delete(doc(db, 'supplierPaymentDrafts', draft.id));
+            await batch.commit();
+          }
+          renderSupplierPayments();
+        } catch { btn.disabled = false; msg.textContent = 'مش قادر أحفظ. تأكد إن firestore.rules منشورة'; }
+      });
+    };
+
+    const draw = () => {
+      const q = document.getElementById('sp-q').value.trim();
+      const match = (id) => { const x = suppliers.find(i => i.id === id); return !q || [x?.name, x?.phone].join(' ').includes(q); };
+      const t = document.getElementById('sp-table');
+      t.innerHTML = tab === 'due'
+        ? '<thead><tr><th>المورد</th><th>المستحق له</th><th>فواتير مفتوحة</th><th>أقدم فاتورة</th><th>آخر دفعة</th><th></th></tr></thead><tbody>' + (owed.filter(x => match(x.id)).map(x => { const inv = openInvoices(x.id); return `<tr><td><b>${hx(x.name)}</b></td><td><b>${fmt(dueOf(x.id))}</b></td><td>${inv.length}</td><td>${inv[0]?.date || '—'}</td><td>${payments.filter(p => p.supplierId === x.id).map(p => p.date).sort().pop() || 'لم يُدفع له بعد'}</td><td><button type="button" class="btn-small" data-pay="${x.id}">سداد</button></td></tr>`; }).join('') || '<tr><td colspan="6" class="muted">مفيش مستحقات</td></tr>') + '</tbody>'
+        : '<thead><tr><th>التاريخ</th><th>المورد</th><th>المبلغ</th><th>الطريقة</th><th>الحالة</th><th></th></tr></thead><tbody>' + ([...drafts.map(d => ({ ...d, draft: true })), ...[...payments].sort((a, b) => b.date.localeCompare(a.date))].filter(p => match(p.supplierId)).map(p => `<tr><td>${hx(p.date)}</td><td>${nameOf(p.supplierId)}</td><td>${fmt(p.amount)}</td><td>${METHODS[p.method] || '—'}</td><td><span class="tag">${p.draft ? 'مسودة' : 'معتمدة'}</span></td><td>${p.draft ? `<button type="button" class="btn-small" data-open="${p.id}">فتح</button> <button type="button" class="btn-small ghost" data-drop="${p.id}">حذف</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">مفيش دفعات</td></tr>') + '</tbody>';
+      t.querySelectorAll('[data-pay]').forEach(b => b.onclick = () => form(b.dataset.pay));
+      t.querySelectorAll('[data-open]').forEach(b => b.onclick = () => { const d = drafts.find(x => x.id === b.dataset.open); form(d.supplierId, d); });
+      t.querySelectorAll('[data-drop]').forEach(b => b.onclick = async () => { try { await deleteDoc(doc(db, 'supplierPaymentDrafts', b.dataset.drop)); renderSupplierPayments(); } catch { alert('مش قادر أحذف'); } });
+    };
+    viewEl.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { tab = b.dataset.tab; draw(); });
+    document.getElementById('sp-q').oninput = draw;
+    document.getElementById('sp-new').onclick = () => {
+      const m = popup('دفعة جديدة', box('اختر المورد', suppliers.filter(x => x.active !== false).map(x => `<button type="button" class="btn-small ghost" data-s="${x.id}">${hx(x.name)}</button>`).join('')));
+      m.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { m.remove(); form(b.dataset.s); });
+    };
+    draw();
   }
 
 
   // ===== الخزينة والمالية =====
-  async function loadCash() {
+  async function loadCashBase() {
     const get = async (name) => (await getDocs(collection(db, name))).docs.map(d => ({ id: d.id, ...d.data() }));
     const [payments, supplierPayments, purchases, vouchers, expenses] = await Promise.all([
       get('payments'), get('supplierPayments'), get('purchases'), get('vouchers'), get('expenses'),
@@ -1623,81 +1893,81 @@
   }
   const todayDate = () => todayStr();
 
+  const FIN = 'المالية والخزينة';
+  const ACC_TYPES = { cash: 'نقدي', bank: 'حساب بنكي', wallet: 'محفظة', other: 'أخرى' };
+  const EXP_CATS = ['إيجار', 'رواتب', 'مرافق', 'شحن', 'تسويق', 'صيانة', 'عمولات', 'إدارية', 'أخرى'];
+  const readAll = async (n) => { try { return (await getDocs(collection(db, n))).docs.map(d => ({ id: d.id, ...d.data() })); } catch { return []; } };
+  const cashAccounts = async () => [{ id: 'main', name: 'الخزينة الرئيسية', type: 'cash' }, ...await readAll('cashAccounts')];
+  const pick = (k, list, cur) => `<select data-f="${k}">${list.map(([v, l]) => `<option value="${v}" ${v === cur ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
+  const inp = (k, label, attr = '') => `<label>${label}<input data-f="${k}" ${attr}></label>`;
+  const money = (v) => Math.round(Number(v || 0) * 100);
+
+  // نافذة حفظ موحدة: build بيتحقق ويرجع البيانات
+  function finForm(title, body, col, build, done) {
+    const m = popup(title, box('', body) + '<small class="ferr" data-msg></small><button type="button" class="btn-primary" data-ok>حفظ</button>');
+    const ok = m.querySelector('[data-ok]'), msg = m.querySelector('[data-msg]');
+    ok.onclick = async () => {
+      const f = {}; m.querySelectorAll('[data-f]').forEach(e => f[e.dataset.f] = e.value.trim());
+      let data;
+      try { if (f.date > todayStr()) throw new Error('التاريخ مينفعش يكون في المستقبل'); data = build(f); } catch (err) { msg.textContent = err.message; return; }
+      ok.disabled = true;
+      try { await addDoc(collection(db, col), { ...data, by: who(), createdAt: serverTimestamp() }); done(); }
+      catch { ok.disabled = false; msg.textContent = 'مش قادر أحفظ. تأكد إن firestore.rules منشورة'; }
+    };
+  }
+
+  // قائمة بفلاتر: بحث ونوع ومن/إلى تاريخ
+  function finList(filterLabel, options, heads, rows, textOf, keyOf, row) {
+    viewEl.insertAdjacentHTML('beforeend', box('البحث والتصفية', `<div class="lg-filters" style="margin:0"><label>بحث<input id="fn-q"></label><label>${filterLabel}<select id="fn-k"><option value="">الكل</option>${options.map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select></label><label>من تاريخ<input type="date" id="fn-from"></label><label>إلى تاريخ<input type="date" id="fn-to"></label></div>`)
+      + `<div class="table-wrap cl-card"><table><thead><tr>${heads.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody id="fn-body"></tbody></table></div>`);
+    const val = (id) => document.getElementById(id).value;
+    const draw = () => {
+      const q = val('fn-q').trim(), k = val('fn-k'), from = val('fn-from'), to = val('fn-to');
+      const list = rows.filter(r => (!q || textOf(r).includes(q)) && (!k || keyOf(r) === k) && (!from || r.date >= from) && (!to || r.date <= to)).sort((a, b) => b.date.localeCompare(a.date));
+      document.getElementById('fn-body').innerHTML = list.map(row).join('') || `<tr><td colspan="${heads.length}" class="muted">مفيش حركات</td></tr>`;
+    };
+    ['fn-q', 'fn-k', 'fn-from', 'fn-to'].forEach(id => document.getElementById(id).oninput = draw);
+    draw();
+  }
+
   async function renderCashbox() {
     viewEl.innerHTML = '<p class="muted">جاري التحميل...</p>';
-    const src = await loadCash();
-    const rows = cashLedger(src).reverse();
-    viewEl.innerHTML = `
-      <div class="kpis"><div class="kpi"><span>رصيد الخزينة الحالي</span><b>${fmt(cashBalance(src))} ج.م</b></div></div>
-      <h3 class="sec">حركات الخزينة</h3>
-      <div class="table-wrap"><table>
-        <thead><tr><th>التاريخ</th><th>النوع</th><th>الطرف</th><th>داخل</th><th>خارج</th></tr></thead>
-        <tbody>${rows.length ? rows.map(r => `<tr>
-          <td>${r.date}</td><td>${r.kind}</td><td>${r.party || '—'}</td>
-          <td>${r.sign > 0 ? fmt(r.amount) : ''}</td><td>${r.sign < 0 ? fmt(r.amount) : ''}</td></tr>`).join('')
-          : '<tr><td colspan="5" class="muted">مفيش حركات بعد</td></tr>'}</tbody></table></div>`;
+    const [src, accounts, transfers] = await Promise.all([loadCash(), cashAccounts(), readAll('cashTransfers')]);
+    const ledger = cashLedger(src), bal = accountBalances(ledger, transfers);
+    const names = new Map(accounts.map(a => [a.id, a.name])), opt = accounts.map(a => [a.id, a.name]);
+    const stat = (l, v) => `<div class="lg-stat"><div>${l}</div><b>${fmt(v)} ج.م</b></div>`;
+    viewEl.innerHTML = buyHead('الخزنة والأرصدة', 'السيولة النقدية والحسابات البنكية والمحافظ.', '<button class="btn-small ghost" type="button" id="cb-move">⇄ تحويل رصيد</button><button class="btn-primary" type="button" id="cb-add">+ إضافة حساب/خزنة</button>', FIN)
+      + `<div class="lg-stats">${stat('صافي الرصيد الحالي', cashBalance(src))}${accounts.map(a => stat(`${a.name} · ${ACC_TYPES[a.type]}`, bal[a.id] || 0)).join('')}</div>`;
+    const moves = [...ledger, ...transfers.flatMap(t => [{ date: t.date, kind: 'تحويل صادر', account: t.from, amount: t.amount, sign: -1, note: '' }, { date: t.date, kind: 'تحويل وارد', account: t.to, amount: t.amount, sign: 1, note: '' }])];
+    finList('الخزنة / الحساب', opt, ['التاريخ', 'الحساب / النوع', 'الوصف', 'المبلغ'], moves, r => [r.kind, r.note, r.party].join(' '), r => r.account,
+      r => `<tr><td>${r.date}</td><td><b>${names.get(r.account) || '—'}</b><br><small class="muted">${r.kind}</small></td><td>${r.note || r.party || '—'}</td><td style="color:${r.sign > 0 ? '#34d399' : '#fb7185'}"><b>${r.sign > 0 ? '+' : '−'} ${fmt(r.amount)}</b></td></tr>`);
+    document.getElementById('cb-add').onclick = () => finForm('إضافة حساب/خزنة', grid(inp('name', 'اسم الخزنة / الحساب *') + `<label>النوع *${pick('type', Object.entries(ACC_TYPES))}</label>`), 'cashAccounts',
+      f => { if (f.name.length < 2) throw new Error('اكتب اسم الحساب'); return { name: f.name, type: f.type }; }, renderCashbox);
+    document.getElementById('cb-move').onclick = () => finForm('تحويل رصيد داخلي', grid(`<label>من حساب *${pick('from', opt)}</label><label>إلى حساب *${pick('to', opt, opt[1]?.[0])}</label>` + inp('amount', 'مبلغ التحويل *', 'type="number" min="0" step="0.01"') + inp('date', 'تاريخ التحويل *', `type="date" value="${todayStr()}"`)), 'cashTransfers',
+      f => { const amount = money(f.amount); if (f.from === f.to) throw new Error('اختار حسابين مختلفين'); if (amount <= 0) throw new Error('المبلغ لازم يكون أكبر من صفر'); if (amount > (bal[f.from] || 0)) throw new Error('الرصيد مش كفاية'); return { from: f.from, to: f.to, amount, date: f.date }; }, renderCashbox);
   }
 
   async function renderVouchers() {
-    viewEl.innerHTML = `
-      <h2 style="margin:0 0 12px">سند قبض / صرف</h2>
-      <form class="card-form" novalidate><div class="grid">
-        <label>النوع<select id="v-type"><option value="receipt">سند قبض</option><option value="payment">سند صرف</option></select></label>
-        <label>المبلغ (ج.م)<input id="v-amount" type="number" min="0" step="0.01"></label>
-        <label>من / إلى<input id="v-party"></label>
-        <label>السبب<input id="v-reason"></label>
-      </div>
-      <div class="actions"><button class="btn-primary" id="v-save" type="button">حفظ السند</button><small id="v-msg" class="muted"></small></div>
-      </form>`;
-    document.getElementById('v-save').onclick = async () => {
-      const msg = document.getElementById('v-msg');
-      try {
-        const v = validateVoucher({
-          type: document.getElementById('v-type').value,
-          amount: Math.round(Number(document.getElementById('v-amount').value) * 100),
-          party: document.getElementById('v-party').value,
-          reason: document.getElementById('v-reason').value,
-        });
-        await addDoc(collection(db, 'vouchers'), { ...v, date: todayDate(), by: who(), createdAt: serverTimestamp() });
-        msg.textContent = 'تم حفظ السند ✓';
-        setTimeout(renderVouchers, 400);
-      } catch (err) {
-        msg.textContent = err.message.includes('المبلغ') || err.message.includes('الطرف') || err.message.includes('قبض') ? err.message : 'مش قادر أحفظ السند دلوقتي';
-      }
-    };
+    viewEl.innerHTML = '<p class="muted">جاري التحميل...</p>';
+    const [vouchers, accounts, { ACCOUNTS }] = await Promise.all([readAll('vouchers'), cashAccounts(), import('./accounting.js')]);
+    const names = new Map(accounts.map(a => [a.id, a.name]));
+    viewEl.innerHTML = buyHead('سندات القبض والصرف', `حركة السندات وأثرها على الخزنة · ${vouchers.length} سند`, '<button class="btn-primary" type="button" data-new="receipt">+ سند قبض</button><button class="btn-danger btn-small" type="button" data-new="payment">+ سند صرف</button>', FIN);
+    finList('النوع', [['receipt', 'سند قبض'], ['payment', 'سند صرف']], ['رقم السند', 'التاريخ', 'النوع', 'الحساب', 'الوصف', 'المبلغ'], vouchers, v => [v.id.slice(0, 6).toUpperCase(), v.party, v.reason].join(' '), v => v.type,
+      v => `<tr><td>#${v.id.slice(0, 6).toUpperCase()}</td><td>${v.date}</td><td><span class="tag">${v.type === 'receipt' ? 'قبض' : 'صرف'}</span></td><td>${names.get(v.accountId || 'main') || '—'}</td><td>${v.party || '—'}<br><small class="muted">${v.reason || ''}</small></td><td><b>${fmt(v.amount)}</b></td></tr>`);
+    viewEl.querySelectorAll('[data-new]').forEach(b => b.onclick = () => finForm('إنشاء سند يدوي', grid(`<label>نوع السند *${pick('type', [['receipt', 'سند قبض'], ['payment', 'سند صرف']], b.dataset.new)}</label><label>حساب الخزنة *${pick('accountId', accounts.map(a => [a.id, a.name]))}</label><label>الحساب المقابل ${pick('counterAccount', [['', 'حسب إعدادات الحسابات'], ...ACCOUNTS.filter(a => a.code !== '1000').map(a => [a.code, a.code + ' — ' + a.name])])}</label>`
+        + inp('amount', 'المبلغ *', 'type="number" min="0" step="0.01"') + inp('date', 'تاريخ الحركة *', `type="date" value="${todayStr()}"`) + inp('party', 'الوصف *', 'placeholder="مثال: تحصيل دفعة نقدية"') + inp('reason', 'ملاحظات إضافية')), 'vouchers',
+      f => ({ ...validateVoucher({ type: f.type, amount: money(f.amount), party: f.party, reason: f.reason }), date: f.date || todayStr(), accountId: f.accountId, counterAccount: f.counterAccount }), renderVouchers));
   }
 
   async function renderExpenses() {
     viewEl.innerHTML = '<p class="muted">جاري التحميل...</p>';
-    const ex = (await getDocs(collection(db, 'expenses'))).docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => b.date.localeCompare(a.date));
-    viewEl.innerHTML = `
-      <h2 style="margin:0 0 12px">مصروف جديد</h2>
-      <form class="card-form" novalidate><div class="grid">
-        <label>البند<input id="e-cat" placeholder="مثال: كهرباء، إيجار، مواصلات"></label>
-        <label>المبلغ (ج.م)<input id="e-amount" type="number" min="0" step="0.01"></label>
-        <label>ملاحظة<input id="e-note"></label>
-      </div>
-      <div class="actions"><button class="btn-primary" id="e-save" type="button">حفظ المصروف</button><small id="e-msg" class="muted"></small></div>
-      </form>
-      <h3 class="sec">المصروفات</h3>
-      <div class="table-wrap"><table>
-        <thead><tr><th>التاريخ</th><th>البند</th><th>المبلغ</th><th>ملاحظة</th></tr></thead>
-        <tbody>${ex.length ? ex.map(e => `<tr><td>${e.date}</td><td>${e.category}</td><td>${fmt(e.amount)}</td><td>${e.note || '—'}</td></tr>`).join('')
-          : '<tr><td colspan="4" class="muted">مفيش مصروفات</td></tr>'}</tbody></table></div>`;
-    document.getElementById('e-save').onclick = async () => {
-      const msg = document.getElementById('e-msg');
-      try {
-        const e = validateExpense({
-          amount: Math.round(Number(document.getElementById('e-amount').value) * 100),
-          category: document.getElementById('e-cat').value,
-          note: document.getElementById('e-note').value,
-        });
-        await addDoc(collection(db, 'expenses'), { ...e, date: todayDate(), by: who(), createdAt: serverTimestamp() });
-        renderExpenses();
-      } catch (err) {
-        msg.textContent = err.message.includes('المبلغ') || err.message.includes('البند') ? err.message : 'مش قادر أحفظ المصروف دلوقتي';
-      }
-    };
+    const [expenses, accounts] = await Promise.all([readAll('expenses'), cashAccounts()]);
+    viewEl.innerHTML = buyHead('المصروفات', 'كل الأموال الخارجة من النشاط في مكان واحد.', '<button class="btn-primary" type="button" id="ex-new">+ مصروف جديد</button>', FIN)
+      + `<div class="lg-stats"><div class="lg-stat"><div>إجمالي المصروفات</div><b>${fmt(expenses.reduce((t, e) => t + e.amount, 0))} ج.م</b><small class="muted">${expenses.length} حركة</small></div></div>`;
+    finList('التصنيف', EXP_CATS.map(c => [c, c]), ['التاريخ', 'المصروف', 'التصنيف', 'القيمة'], expenses, e => [e.name, e.note].join(' '), e => e.category,
+      e => `<tr><td>${e.date}</td><td>${e.name || '—'}<br><small class="muted">${e.note || ''}</small></td><td><span class="tag">${e.category}</span></td><td><b>${fmt(e.amount)}</b></td></tr>`);
+    document.getElementById('ex-new').onclick = () => finForm('إضافة مصروف جديد', grid(inp('name', 'اسم المصروف *', 'placeholder="مثال: إيجار المحل"') + `<label>التصنيف *${pick('category', EXP_CATS.map(c => [c, c]), 'أخرى')}</label>` + inp('amount', 'القيمة (ج.م) *', 'type="number" min="0" step="0.01"') + inp('date', 'تاريخ المصروف *', `type="date" value="${todayStr()}"`) + `<label>يُدفع من الخزنة *${pick('accountId', accounts.map(a => [a.id, a.name]))}</label>` + inp('note', 'ملاحظات (اختياري)')), 'expenses',
+      f => { if (f.name.length < 2) throw new Error('اكتب اسم المصروف'); return { ...validateExpense({ amount: money(f.amount), category: f.category, note: f.note }), name: f.name, date: f.date || todayStr(), accountId: f.accountId }; }, renderExpenses);
   }
 
 
@@ -1785,6 +2055,7 @@
       document.getElementById('sr-serial-box').style.display = p?.trackSerial ? '' : 'none';
     };
     document.getElementById('sr-product').onchange();
+    await returnDrafts('sr', renderSalesReturn);
     document.getElementById('sr-save').onclick = async () => {
       const msg = document.getElementById('sr-msg');
       const contractId = document.getElementById('sr-contract').value;
@@ -1803,7 +2074,7 @@
         batch.set(doc(collection(db, 'stockMovements')), { type: 'in', productId, warehouseId, qty, delta: qty, salesReturnId: rRef.id, date: todayStr(), by: who(), createdAt: serverTimestamp() });
         serials.forEach(sn => batch.set(doc(collection(db, 'serialEvents')), { serial: sn, status: 'in_stock', warehouseId, productId, salesReturnId: rRef.id, at: todayStr(), by: who() }));
         if (refund > 0) batch.set(doc(collection(db, 'vouchers')), { type: 'payment', amount: refund, party: c?.customerName || '', reason: 'مرتجع مبيعات', date: todayStr(), by: who(), createdAt: serverTimestamp() });
-        await guardStock('movement'); await batch.commit();
+        await guardStock('movement'); await batch.commit(); await dropDraft('sr');
         msg.textContent = 'تم تسجيل المرتجع ✓';
         setTimeout(renderSalesReturn, 400);
       } catch (err) {
@@ -1840,6 +2111,7 @@
     };
     ['pr-product','pr-warehouse'].forEach(id => document.getElementById(id).onchange = refresh);
     refresh();
+    await returnDrafts('pr', renderPurchaseReturn);
     document.getElementById('pr-save').onclick = async () => {
       const msg = document.getElementById('pr-msg');
       const supplierId = document.getElementById('pr-supplier').value;
@@ -1856,7 +2128,7 @@
         batch.set(rRef, { supplierId, productId, warehouseId, qty, credit, date: todayStr(), by: who(), createdAt: serverTimestamp() });
         batch.set(doc(collection(db, 'stockMovements')), { type: 'out', productId, warehouseId, qty, delta: -qty, purchaseReturnId: rRef.id, date: todayStr(), by: who(), createdAt: serverTimestamp() });
         serials.forEach(sn => batch.set(doc(collection(db, 'serialEvents')), { serial: sn, status: 'returned_to_supplier', warehouseId: null, productId, purchaseReturnId: rRef.id, at: todayStr(), by: who() }));
-        await guardStock('movement'); await batch.commit();
+        await guardStock('movement'); await batch.commit(); await dropDraft('pr');
         msg.textContent = 'تم تسجيل المرتجع ✓';
         setTimeout(renderPurchaseReturn, 400);
       } catch (err) {
@@ -1871,7 +2143,11 @@
     const get = async (name) => (await getDocs(collection(db, name))).docs.map(d => ({ id: d.id, ...d.data() }));
     const [contracts, payments, purchases, supplierPayments, expenses, stockMovements, products, journalEntries] = await Promise.all(
       ['contracts','payments','purchases','supplierPayments','expenses','stockMovements','products','journalEntries'].map(get));
-    return derivedEntries({ contracts, payments, purchases, supplierPayments, expenses, stockMovements, products, journalEntries });
+    const [vouchers, openings] = await Promise.all(['vouchers', 'clientOpeningBalances'].map(async n => (await getDocs(collection(db, n))).docs.map(d => ({ id: d.id, ...d.data() }))));
+    const cfg = await getDoc(doc(db, 'settings', 'accounting'));
+    const [salesReturns, purchaseReturns, assets] = await Promise.all(['salesReturns', 'purchaseReturns', 'fixedAssets'].map(async n => (await getDocs(collection(db, n))).docs.map(d => ({ id: d.id, ...d.data() }))));
+    return [...derivedEntries({ contracts, payments, purchases, supplierPayments, expenses, stockMovements, products, journalEntries }),
+      ...assetEntries({ salesReturns, purchaseReturns, assets, products }, todayStr()), ...linkedEntries({ vouchers, openings, settings: cfg.exists() ? cfg.data() : {} })].sort((a, b) => a.date.localeCompare(b.date));
   }
 
   async function renderChart() {
@@ -3004,10 +3280,11 @@
         <tbody id="in-body"></tbody></table></div>
       <p class="muted" id="in-msg"></p>`;
 
+    const inRange = dateRange('in-q', () => draw());
     const draw = () => {
       const tab = TABS.find(t => t[0] === active);
       const q = query.trim();
-      const rows = all.filter(r => tab[2](r) && (!q || (r.c.customerName || '').includes(q) || shortId(r.i.contractId).includes(q.toUpperCase())));
+      const rows = all.filter(r => inRange(r.i.dueDate) && tab[2](r) && (!q || (r.c.customerName || '').includes(q) || shortId(r.i.contractId).includes(q.toUpperCase())));
       document.getElementById('in-body').innerHTML = rows.length ? rows.map(({ i, c, s }) => `<tr>
           <td>${c.customerName || '—'}</td>
           <td>${shortId(i.contractId)}</td>

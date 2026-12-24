@@ -37,3 +37,11 @@ export function supplierDue(purchases, payments, supplierId, purchaseReturns = [
   const credited = purchaseReturns.filter(r => r.supplierId === supplierId).reduce((s, r) => s + (r.credit || 0), 0);
   return bought - paid - credited;
 }
+
+// خصم الفاتورة بيتوزع على البنود بنسبة قيمتها، والفرق من التقريب على آخر بند
+export function splitDiscount(gross, discount) {
+  const total = gross.reduce((s, x) => s + x, 0);
+  if (!Number.isInteger(discount) || discount < 0 || discount > total) throw new Error('الخصم لازم يكون بين صفر والإجمالي');
+  let used = 0, acc = 0;
+  return gross.map(g => { acc += g; const upTo = total ? Math.round(discount * acc / total) : 0; const share = upTo - used; used = upTo; return share; });
+}
