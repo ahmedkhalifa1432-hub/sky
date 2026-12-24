@@ -340,6 +340,13 @@
   .lg-empty { border-style:dashed; display:flex; flex-direction:column; align-items:center; gap:10px; padding:48px 16px; text-align:center; }
   .lg-users { display:flex; flex-wrap:wrap; gap:8px; } .modal .lg-users label { flex-direction:row; align-items:center; border:1px solid var(--line); border-radius:12px; padding:8px 12px; }
   .lg-log { border-inline-start:3px solid var(--line); padding-inline-start:10px; }
+  .cl-segs { display:flex; flex-wrap:wrap; gap:18px; margin-top:12px; }
+  .cl-card { border:1px solid var(--line); border-radius:20px; background:var(--panel); overflow:auto; } .cl-card td, .cl-card th { padding:16px; }
+  .modal.pf { width:min(880px,100%); } .modal.pf > * { flex-shrink:0; }
+  .pf-bar { display:flex; gap:10px; align-items:center; }
+  .pf-card { border:1px solid var(--line); border-radius:18px; padding:18px; display:flex; flex-direction:column; gap:10px; }
+  .pf-sum b { margin:6px 0; } .pf-sum > div { border-color:var(--line); padding:14px; }
+  .pf-row { display:flex; justify-content:space-between; gap:12px; border-bottom:1px solid var(--line); padding-bottom:8px; }
   .modal-bg { position:fixed; inset:0; background:rgba(2,6,18,.7); backdrop-filter:blur(4px); display:grid; place-items:center; z-index:100; padding:16px; }
   .modal { width:min(480px,100%); max-height:90vh; overflow:auto; background:var(--panel); border:1px solid var(--line); border-radius:22px; padding:22px; display:flex; flex-direction:column; gap:12px; box-shadow:0 30px 70px rgba(0,0,0,.45); }
   .modal h3 { margin:0; } .modal label { display:flex; flex-direction:column; gap:6px; font-weight:700; font-size:13px; }
@@ -2637,8 +2644,8 @@
     const ROLE = { client: 'عميل', guarantor: 'ضامن', both: 'عميل وضامن' };
 
     viewEl.innerHTML = `
-      <div class="page-head">
-        <div>
+      <div class="lg-head">
+        <div class="lg-top"><span class="lg-ico" style="--c:#38bdf8">${ACT.eye}</span><div style="flex:1">
           <small class="muted">العملاء والشؤون القانونية</small>
           <h2>قاعدة بيانات العملاء</h2>
           <p>تابع المديونيات والعقود وحالة السداد لكل عميل.</p>
@@ -2650,10 +2657,10 @@
           <button class="btn-small ghost" id="cl-csv" type="button">تصدير CSV</button>
         </div>
       </div>
-      <div class="toolbar">
+      <div class="lg-filters">
         <input id="cl-q" placeholder="ابحث بالاسم أو رقم الهاتف..." style="flex:1;min-width:220px">
       </div>
-      <div class="seg-row">
+        <div class="cl-segs"><div class="seg-row">
         <span class="seg-lbl">النوع</span>
         <div class="ftabs" id="cl-type">
           ${[['all','الكل'],['client','عملاء فقط'],['guarantor','ضامنين فقط'],['both','عميل وضامن معاً']].map(([k,l]) => `<button type="button" data-t="${k}">${l}</button>`).join('')}
@@ -2664,8 +2671,8 @@
         <div class="ftabs" id="cl-has">
           ${[['all','الكل'],['yes','له عقود'],['no','بدون عقود']].map(([k,l]) => `<button type="button" data-h="${k}">${l}</button>`).join('')}
         </div>
-      </div>
-      <div class="table-wrap"><table>
+      </div></div></div>
+      <div class="table-wrap cl-card"><table>
         <thead><tr><th>العميل</th><th>بيانات التواصل</th><th>العقود والديون</th><th>الإجراءات</th></tr></thead>
         <tbody id="cl-body"></tbody></table></div>
       <div id="cl-detail"></div>`;
@@ -2682,10 +2689,10 @@
           <td><div class="cl-contact"><span class="cl-line"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 4h4l2 5-3 2a12 12 0 0 0 5 5l2-3 5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg>${esc(r.c.phone) || '—'}</span><small class="muted cl-line"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18v12H3zM3 7l9 7 9-7"/></svg>${esc(r.c.email) || 'لا يوجد بريد'}</small></div></td>
           <td><div class="cl-debt"><b>${fmt(r.outstanding)} ج.م متبقي</b><small class="muted">أقساط: ${r.instCount}</small><small class="green">${r.active} عقود نشطة</small></div></td>
           <td><div class="cl-acts">
-            <button class="act del" data-del="${r.c.id}" title="حذف" type="button">${ACT.del}</button>
-            <button class="act edit" data-edit="${r.c.id}" title="تعديل" type="button">${ACT.edit}</button>
-            <button class="act file" data-file="${r.c.id}" title="رصيد افتتاحي" type="button">${ACT.file}</button>
             <button class="act eye" data-eye="${r.c.id}" title="التفاصيل" type="button">${ACT.eye}</button>
+            <button class="act file" data-file="${r.c.id}" title="رصيد افتتاحي" type="button">${ACT.file}</button>
+            <button class="act edit" data-edit="${r.c.id}" title="تعديل" type="button">${ACT.edit}</button>
+            <button class="act del" data-del="${r.c.id}" title="حذف" type="button">${ACT.del}</button>
           </div></td></tr>`).join('') : '<tr><td colspan="4"><div class="empty">مفيش عملاء مطابقين</div></td></tr>';
       document.querySelectorAll('#cl-type button').forEach(b => b.classList.toggle('on', b.dataset.t === type));
       document.querySelectorAll('#cl-has button').forEach(b => b.classList.toggle('on', b.dataset.h === hasC));
@@ -2697,21 +2704,50 @@
       const box = document.getElementById('cl-detail');
       const r = openId && info.get(openId);
       if (!r) { box.innerHTML = ''; return; }
-      box.innerHTML = `<div class="dpanel" style="margin-top:14px">
-        <div class="dpanel-h"><h4>${esc(r.c.name)}</h4><small class="muted">${ROLE[r.role]}${r.c.code ? ' · كود ' + r.c.code : ''}</small></div>
-        <div class="cl-facts">
-          <div><span>الموبايل</span><b>${esc(r.c.phone) || '—'}</b></div>
-          <div><span>الرقم القومي</span><b>${esc(r.c.nationalId) || '—'}</b></div>
-          <div><span>العنوان</span><b>${esc(r.c.address) || '—'}</b></div>
-          <div><span>الضامن</span><b>${r.c.guarantorName ? esc(r.c.guarantorName + ' — ' + r.c.guarantorPhone) : '—'}</b></div>
-          <div><span>الحد الائتماني</span><b>${r.c.creditLimit ? fmt(r.c.creditLimit) + ' ج.م' : 'بدون حد'}</b></div>
+      const ops = (openings || []).filter(o => o.clientId === r.c.id);
+      const due = installments.filter(x => r.mine.some(k => k.id === x.contractId) && x.dueDate < today);
+      const ratio = due.length ? Math.round(due.filter(x => (x.paidAmount || 0) >= x.amount).length / due.length * 100) + '%' : '—';
+      const phone = String(r.c.phone || '').replace(/\D/g, '');
+      const row = (l, v) => `<div class="pf-row"><span class="muted">${l}</span><b>${v}</b></div>`;
+      const added = r.c.createdAt?.toDate ? r.c.createdAt.toDate().toLocaleDateString('en-CA') : 'غير مسجل';
+      box.innerHTML = `<div class="modal-bg"><div class="modal pf" role="dialog" aria-modal="true">
+        <div class="pf-bar"><button type="button" class="btn-small ghost" data-close>✕</button><h3 style="flex:1">ملف العميل</h3>
+          <button type="button" class="btn-small ghost" data-pedit>تعديل</button><button type="button" class="act del" data-pdel title="حذف">${ACT.del}</button></div>
+        <div class="pf-card">
+          <div class="cl-name"><span class="cl-ico">${esc(initials(r.c.name))}</span><div><h3>${esc(r.c.name)}</h3>
+            <span>${esc(r.c.phone) || '—'}</span> ${phone ? `<a href="https://wa.me/${phone.startsWith('0') ? '2' + phone : phone}" target="_blank" rel="noopener">واتساب</a>` : ''} ${r.c.code ? `<span class="tag">كود ${r.c.code}</span>` : ''}</div></div>
+          <div class="counts pf-sum"><div><small class="muted">${r.outstanding > 0 ? 'مستحق على العميل' : r.outstanding < 0 ? 'رصيد للعميل' : 'الحساب متزن'}</small><b>${fmt(Math.abs(r.outstanding))} ج.م</b></div>
+            <div><small class="muted">نسبة الالتزام بالسداد</small><b>${ratio}</b><small class="muted">${due.length ? `من ${due.length} قسط فات موعده` : 'تظهر بعد حلول أول قسط'}</small></div></div>
+          <div><button type="button" class="btn-small ghost" data-st>كشف حساب</button> <button type="button" class="btn-small ghost" data-newc>+ إضافة عقد جديد</button></div>
+          <div data-stbox hidden><div class="table-wrap"><table><thead><tr><th>التاريخ</th><th>البيان</th><th>المستحق</th><th>المدفوع</th></tr></thead><tbody>${[
+            ...ops.filter(o => o.status === 'posted').map(o => [o.date, 'رصيد افتتاحي', o.type === 'credit' ? -o.amount : o.amount, 0]),
+            ...installments.filter(x => r.mine.some(k => k.id === x.contractId)).map(x => [x.dueDate, 'قسط ' + x.number + ' · #' + x.contractId.slice(0, 6).toUpperCase(), x.amount, x.paidAmount || 0])
+          ].sort((x, y) => String(x[0]).localeCompare(String(y[0]))).map(([d, l, v, p]) => `<tr><td>${esc(d)}</td><td>${l}</td><td>${fmt(v)}</td><td>${fmt(p)}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">مفيش حركات</td></tr>'}</tbody></table></div></div>
         </div>
-        ${r.mine.length ? `<div class="table-wrap" style="margin-top:12px"><table>
-          <thead><tr><th>العقد</th><th>الجهاز</th><th>الإجمالي</th><th>المتبقي</th><th>الحالة</th></tr></thead>
-          <tbody>${r.mine.map((k, i) => `<tr><td>#${String(k.id).slice(0,6).toUpperCase()}</td><td>${esc(k.device) || '—'}</td><td>${fmt(k.totals?.totalAfterInterest || 0)}</td><td>${fmt(r.sums[i].outstanding)}</td><td>${r.sums[i].closed ? 'منتهي' : 'جاري'}</td></tr>`).join('')}</tbody></table></div>`
-          : '<p class="muted" style="margin-top:10px">مفيش عقود لهذا العميل.</p>'}
-        ${(openings || []).filter(o => o.clientId === r.c.id).map(o => `<p>رصيد افتتاحي ${o.type === 'credit' ? 'دائن' : 'مدين'}: <b>${fmt(o.amount)} ج.م</b> · ${esc(o.date)} · ${o.status === 'posted' ? 'معتمد' : `مسودة <button class="btn-small" type="button" data-post="${o.id}">اعتماد</button> <button class="btn-small ghost" type="button" data-drop="${o.id}">حذف المسودة</button>`}</p>`).join('')}
-      </div>`;
+        <div class="pf-card"><b>العقود المرتبطة</b><small class="muted">${r.mine.length} عقد</small>
+          ${r.mine.map((k, i) => row(`#${k.id.slice(0, 6).toUpperCase()} · ${esc(k.device) || '—'}`, `${fmt(r.sums[i].outstanding)} ج.م · ${r.sums[i].closed ? 'منتهي' : 'جاري'}`)).join('') || '<div class="empty">لا توجد عقود مرتبطة بهذا العميل</div>'}</div>
+        <div class="pf-card"><b>بيانات العميل</b>
+          ${row('الرقم القومي', esc(r.c.nationalId) || 'غير مسجل')}${row('العنوان', esc(r.c.address) || 'غير مسجل')}
+          ${row('الضامن', r.c.guarantorName ? esc(r.c.guarantorName + ' — ' + r.c.guarantorPhone) : 'غير مسجل')}${row('الحد الائتماني', r.c.creditLimit ? fmt(r.c.creditLimit) + ' ج.م' : 'بدون حد')}${row('تاريخ الإضافة', added)}
+          ${r.c.location ? `<a target="_blank" rel="noopener" href="https://maps.google.com/?q=${Number(r.c.location.lat)},${Number(r.c.location.lng)}">فتح الموقع على الخريطة</a>` : ''}
+          <button type="button" class="btn-small ghost" data-gps>تحديد موقع العميل بالـ GPS</button><small class="muted">اضغط وأنت في مكان العميل، لأنه بيحفظ موقعك الحالي.</small></div>
+        <div class="pf-card"><b>الرصيد الافتتاحي</b>
+          ${ops.map(o => `<p>${o.type === 'credit' ? 'دائن' : 'مدين'}: <b>${fmt(o.amount)} ج.م</b> · ${esc(o.date)} · ${o.status === 'posted' ? 'معتمد' : `مسودة <button class="btn-small" type="button" data-post="${o.id}">اعتماد</button> <button class="btn-small ghost" type="button" data-drop="${o.id}">حذف المسودة</button>`}</p>`).join('') || '<small class="muted">لا يوجد سجل رصيد افتتاحي لهذا العميل.</small>'}</div>
+      </div></div>`;
+      const q = (x) => box.querySelector(x);
+      q('[data-close]').onclick = () => { openId = null; drawDetail(); };
+      q('[data-pedit]').onclick = () => document.querySelector(`[data-edit="${r.c.id}"]`).click();
+      q('[data-pdel]').onclick = () => openDelete(r);
+      q('[data-st]').onclick = () => q('[data-stbox]').hidden = !q('[data-stbox]').hidden;
+      q('[data-newc]').onclick = () => render('sales.invoices');
+      q('[data-gps]').onclick = (e) => {
+        if (!navigator.geolocation) return alert('المتصفح مش بيدعم تحديد الموقع');
+        e.target.disabled = true;
+        navigator.geolocation.getCurrentPosition(async ({ coords }) => {
+          try { const location = { lat: coords.latitude, lng: coords.longitude }; await updateDoc(doc(db, 'clients', r.c.id), { location }); r.c.location = location; drawDetail(); }
+          catch { e.target.disabled = false; alert('مش قادر أحفظ الموقع'); }
+        }, () => { e.target.disabled = false; alert('اسمح للمتصفح بالوصول للموقع'); }, { enableHighAccuracy: true, timeout: 15000 });
+      };
       box.querySelectorAll('[data-post],[data-drop]').forEach(b => b.onclick = async () => {
         b.disabled = true;
         try {
