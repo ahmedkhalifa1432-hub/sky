@@ -241,7 +241,7 @@
   /* ===== طي القائمة والوضع ===== */
   .brand-row { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:4px 6px 16px; }
   .brand { display:flex; align-items:center; gap:10px; font-weight:800; font-size:20px; }
-  .brand-logo { width:34px; height:34px; border-radius:10px; display:grid; place-items:center; background:linear-gradient(135deg,#10b981,#0a7d62); color:#fff; font-size:16px; }
+  .brand-logo { width:38px; height:38px; border-radius:14px 5px 14px 5px; box-shadow:0 4px 10px rgba(0,0,0,.18); display:grid; place-items:center; background:linear-gradient(135deg,#10b981,#0a7d62); color:#fff; font-size:16px; }
   .side-toggle { width:36px; height:36px; border-radius:10px; border:1px solid var(--line); background:var(--bg); color:var(--muted); cursor:pointer; display:grid; place-items:center; flex-shrink:0; transition: background-color .2s ease, color .2s ease; }
   .side-toggle:hover { color:var(--accent); }
   .side-toggle svg { width:18px; height:18px; }
@@ -326,13 +326,24 @@
   .seg-lbl { color:var(--muted); font-size:13px; min-width:44px; }
   .ftabs .on { background:var(--accent); border-color:var(--accent); color:#fff; }
   .hact { display:flex; gap:8px; flex-wrap:wrap; }
+  .modal-bg { position:fixed; inset:0; background:rgba(2,6,18,.7); backdrop-filter:blur(4px); display:grid; place-items:center; z-index:100; padding:16px; }
+  .modal { width:min(480px,100%); max-height:90vh; overflow:auto; background:var(--panel); border:1px solid var(--line); border-radius:22px; padding:22px; display:flex; flex-direction:column; gap:12px; box-shadow:0 30px 70px rgba(0,0,0,.45); }
+  .modal h3 { margin:0; } .modal label { display:flex; flex-direction:column; gap:6px; font-weight:700; font-size:13px; }
+  .modal input, .modal select, .modal textarea { padding:11px 12px; border-radius:12px; border:1px solid var(--line); background:var(--bg); color:var(--text); font:inherit; }
+  .warn { border:1px solid rgba(248,113,113,.5); background:rgba(248,113,113,.08); border-radius:14px; padding:14px; color:var(--err); }
+  .counts { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:10px; text-align:center; }
+  .counts div { border:1px solid rgba(248,113,113,.3); border-radius:12px; padding:8px; } .counts b { display:block; font-size:24px; }
+  .modal .m-acts { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .modal .m-acts button { padding:12px; border-radius:14px; }
+  .btn-danger { background:#e11d48; color:#fff; border:0; font:inherit; font-weight:800; cursor:pointer; } .btn-danger:disabled { opacity:.45; cursor:not-allowed; }
+  .cl-line { display:flex; align-items:center; gap:6px; } .cl-line svg { width:13px; height:13px; color:var(--muted); }
   .cl-name { display:flex; align-items:center; gap:10px; }
   .cl-name > div { display:flex; flex-direction:column; gap:4px; align-items:flex-start; }
-  .cl-ico { width:36px; height:36px; border-radius:50%; display:grid; place-items:center; background:rgba(14,165,233,.15); color:var(--accent); font-weight:800; font-size:13px; flex-shrink:0; }
+  .cl-ico { width:44px; height:44px; border-radius:16px 6px 16px 6px; border:1px solid rgba(14,165,233,.35); display:grid; place-items:center; background:rgba(14,165,233,.15); color:var(--accent); font-weight:800; font-size:13px; flex-shrink:0; }
   .cl-contact, .cl-debt { display:flex; flex-direction:column; gap:3px; }
   .cl-debt .green { color:#10b981; }
   .cl-acts { display:flex; gap:6px; justify-content:center; }
-  .act { width:34px; height:34px; border-radius:10px; border:1px solid var(--line); background:var(--bg); cursor:pointer; display:grid; place-items:center; transition: transform .2s ease; }
+  .act { width:38px; height:38px; border-radius:14px 5px 14px 5px; box-shadow:0 4px 10px rgba(0,0,0,.18); border:1px solid var(--line); background:var(--bg); cursor:pointer; display:grid; place-items:center; transition: transform .2s ease; }
   .act svg { width:16px; height:16px; }
   .act:hover { transform:translateY(-2px); }
   .act.del { color:#f87171; } .act.edit { color:#f59e0b; } .act.file { color:#10b981; } .act.eye { color:#0ea5e9; }
@@ -447,7 +458,7 @@
 
 <script type="module">
   import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
-  import { getAuth, onAuthStateChanged, signOut, sendEmailVerification, sendPasswordResetEmail } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
+  import { getAuth, onAuthStateChanged, signOut, sendEmailVerification, sendPasswordResetEmail, EmailAuthProvider, reauthenticateWithCredential } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
   import { firebaseConfig } from './firebase-config.js';
   import { getFirestore, collection, doc, getDoc, setDoc, getDocs, addDoc, writeBatch, updateDoc, deleteDoc, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
   import { NAV, flatItems, findLabel } from './nav.js';
@@ -457,7 +468,8 @@
   import { buildDates } from './calc.js';
   import { contractSummary } from './contract-summary.js';
   import { dashboardStats, collectionSeries, portfolio, addDays } from './dashboard.js';
-  import { validateClient, clientRole } from './clients.js';
+  import { validateClient, clientRole, openingNet, validateOpening, missingCodes } from './clients.js';
+  import { STAGES, overdueCandidates, caseUpdate } from './legal.js';
   import { validateProduct, marginOf, UNITS } from './products.js';
   import { validateMovement, balance, transferPair, signedQty, parseSerials, validateSerialIssue, serialState } from './stock.js';
   import { validateSupplier, validatePurchase, validateSupplierPayment, supplierDue } from './purchases.js';
@@ -540,6 +552,7 @@
     const head = titleEl.parentElement;
     if (key === 'dashboard') renderDashboard();
     else if (key === 'customers.list') renderClients();
+    else if (key === 'customers.legal') renderLegal();
     else if (key === 'products.items') renderProducts();
     else if (key === 'stock.warehouses') renderWarehouses();
     else if (key === 'stock.openingBalances') renderStockAction('opening');
@@ -2476,14 +2489,99 @@
     return { clients, contracts, installments };
   }
 
+  // ===== الشؤون القانونية =====
+  async function renderLegal() {
+    viewEl.innerHTML = '<p class="muted">جاري التحميل...</p>';
+    let data, cases;
+    try {
+      data = await loadClientsData();
+      cases = (await getDocs(collection(db, 'legalCases'))).docs.map(d => ({ id: d.id, ...d.data() }));
+    } catch (err) {
+      viewEl.innerHTML = '<div class="empty">مش قادر أحمّل البيانات. تأكد إن firestore.rules الجديدة منشورة.</div>';
+      return;
+    }
+    const esc = (v) => String(v ?? '').replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+    const contract = new Map(data.contracts.map(k => [k.id, k]));
+    const client = new Map(data.clients.map(c => [c.id, c]));
+    const nameOf = (k) => esc(client.get(k?.clientId)?.name || k?.customerName || '—');
+    const late = overdueCandidates(data.contracts, data.installments, cases, todayStr());
+    const open = cases.filter(c => c.stage !== 'closed').length;
+    cases.sort((a, b) => (a.stage === 'closed') - (b.stage === 'closed') || (a.nextDate || '9999').localeCompare(b.nextDate || '9999'));
+
+    viewEl.innerHTML = `
+      <div class="page-head"><div>
+        <small class="muted">العملاء والشؤون القانونية</small>
+        <h2>الشؤون القانونية</h2>
+        <p>${open} ملف مفتوح · ${late.length} عقد متأخر من غير ملف</p>
+      </div></div>
+      <div id="lg-form"></div>
+      <h3 class="sec">الملفات</h3>
+      <div class="table-wrap"><table>
+        <thead><tr><th>العميل</th><th>المرحلة</th><th>رقم القضية / المحامي</th><th>الموعد القادم</th><th></th></tr></thead>
+        <tbody>${cases.length ? cases.map(c => `<tr>
+          <td><b>${nameOf(contract.get(c.contractId))}</b><br><small class="muted">${esc(contract.get(c.contractId)?.device)}</small></td>
+          <td><span class="tag">${STAGES[c.stage]}</span></td>
+          <td>${esc(c.caseNumber) || '—'}<br><small class="muted">${esc(c.lawyer)}</small></td>
+          <td>${c.nextDate || '—'}${c.nextDate && c.nextDate <= todayStr() ? ' <b>⚠</b>' : ''}</td>
+          <td><button class="btn-small ghost" type="button" data-case="${c.id}">متابعة</button></td></tr>`).join('')
+          : '<tr><td colspan="5" class="muted">مفيش ملفات لسه</td></tr>'}</tbody></table></div>
+      <h3 class="sec">عقود متأخرة</h3>
+      <div class="table-wrap"><table>
+        <thead><tr><th>العميل</th><th>أقساط متأخرة</th><th>المستحق</th><th>أقدم تأخير</th><th></th></tr></thead>
+        <tbody>${late.length ? late.map(x => `<tr>
+          <td><b>${nameOf(x.contract)}</b><br><small class="muted">${esc(x.contract.device)}</small></td>
+          <td>${x.overdueCount}</td><td>${fmt(x.overdueAmount)} ج.م</td><td>${x.daysLate} يوم</td>
+          <td><button class="btn-small" type="button" data-open="${x.contract.id}">فتح ملف</button></td></tr>`).join('')
+          : '<tr><td colspan="5" class="muted">مفيش عقود متأخرة</td></tr>'}</tbody></table></div>`;
+
+    const showForm = (current, contractId) => {
+      const box = document.getElementById('lg-form');
+      box.innerHTML = `<div class="dpanel" style="margin-top:14px">
+        <div class="dpanel-h"><h4>${current ? 'متابعة ملف' : 'فتح ملف'}: ${nameOf(contract.get(contractId))}</h4></div>
+        <form class="card-form" novalidate><div class="grid">
+          <label>المرحلة<select id="lg-stage">${Object.entries(STAGES).filter(([k]) => current || k !== 'closed').map(([k, l]) => `<option value="${k}" ${current?.stage === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+          <label>رقم القضية / المحضر<input id="lg-caseNumber" value="${esc(current?.caseNumber)}"></label>
+          <label>المحامي<input id="lg-lawyer" value="${esc(current?.lawyer)}"></label>
+          <label>الموعد القادم<input id="lg-nextDate" type="date" value="${current?.nextDate >= todayStr() ? current.nextDate : ''}"></label>
+          <label>تفاصيل المتابعة<input id="lg-note"></label>
+        </div>
+        <div class="actions"><button class="btn-primary" id="lg-save" type="button">حفظ</button><button class="btn-small ghost" id="lg-cancel" type="button">إلغاء</button><small id="lg-msg" class="muted"></small></div></form>
+        ${(current?.history || []).slice().reverse().map(h => `<p><small class="muted">${h.date} · ${STAGES[h.stage]}</small><br>${esc(h.note)}</p>`).join('')}
+      </div>`;
+      box.scrollIntoView({ behavior: 'smooth' });
+      document.getElementById('lg-cancel').onclick = () => { box.innerHTML = ''; };
+      const save = document.getElementById('lg-save');
+      save.onclick = async () => {
+        const msg = document.getElementById('lg-msg');
+        const f = {};
+        ['stage', 'caseNumber', 'lawyer', 'nextDate', 'note'].forEach(k => f[k] = document.getElementById('lg-' + k).value);
+        let payload;
+        try { payload = caseUpdate(current, f, todayStr(), who()); }
+        catch (err) { msg.textContent = err.message; return; }
+        save.disabled = true;
+        try {
+          if (current) await updateDoc(doc(db, 'legalCases', current.id), payload);
+          else await addDoc(collection(db, 'legalCases'), { ...payload, contractId, createdBy: who(), createdAt: serverTimestamp() });
+          renderLegal();
+        } catch (err) { save.disabled = false; msg.textContent = 'مش قادر أحفظ دلوقتي'; }
+      };
+    };
+    viewEl.querySelectorAll('[data-case]').forEach(b => b.onclick = () => { const c = cases.find(x => x.id === b.dataset.case); showForm(c, c.contractId); });
+    viewEl.querySelectorAll('[data-open]').forEach(b => b.onclick = () => showForm(null, b.dataset.open));
+  }
+
   async function renderClients() {
     viewEl.innerHTML = '<p class="muted">جاري التحميل...</p>';
     const { clients, contracts, installments } = await loadClientsData();
+    // null = فشل التحميل، وساعتها الحذف يتقفل
+    const read = async (n) => { try { return (await getDocs(collection(db, n))).docs.map(d => ({ id: d.id, ...d.data() })); } catch { return null; } };
+    const [openings, cases, branches] = await Promise.all([read('clientOpeningBalances'), read('legalCases'), read('branches')]);
+    const esc = (v) => String(v ?? '').replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
     const today = todayStr();
     const info = new Map(clients.map(c => {
       const mine = contracts.filter(k => k.clientId === c.id);
       const sums = mine.map(k => contractSummary(k, installments.filter(i => i.contractId === k.id), today));
-      const outstanding = sums.reduce((s, x) => s + x.outstanding, 0);
+      const outstanding = sums.reduce((s, x) => s + x.outstanding, 0) + openingNet(openings || [], c.id);
       const active = sums.filter(x => !x.closed).length;
       const instCount = sums.reduce((s, x) => s + x.count, 0);
       return [c.id, { c, mine, sums, outstanding, active, instCount, role: clientRole(c, clients, mine.length > 0) }];
@@ -2502,6 +2600,7 @@
         </div>
         <div class="hact">
           <button class="btn-primary" id="cl-new" type="button">+ عميل جديد</button>
+          <button class="btn-small ghost" id="cl-codes" type="button"># توليد أكواد (${missingCodes(clients).length})</button>
           <button class="btn-small ghost" id="cl-csv" type="button">تصدير CSV</button>
         </div>
       </div>
@@ -2533,13 +2632,13 @@
         (!q || r.c.name.includes(q) || (r.c.phone || '').includes(q)));
       document.getElementById('cl-count').textContent = `${list.length} عميل`;
       document.getElementById('cl-body').innerHTML = list.length ? list.map(r => `<tr>
-          <td><div class="cl-name"><span class="cl-ico">${initials(r.c.name)}</span><div><b>${r.c.name}</b><span class="tag">${r.c.code ? 'كود ' + r.c.code : ROLE[r.role]}</span></div></div></td>
-          <td><div class="cl-contact"><span>${r.c.phone || '—'}</span><small class="muted">${r.c.email || 'لا يوجد بريد'}</small></div></td>
+          <td><div class="cl-name"><span class="cl-ico">${esc(initials(r.c.name))}</span><div><b>${esc(r.c.name)}</b><span class="tag">${r.c.code ? 'كود ' + r.c.code : ROLE[r.role]}</span></div></div></td>
+          <td><div class="cl-contact"><span class="cl-line"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 4h4l2 5-3 2a12 12 0 0 0 5 5l2-3 5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg>${esc(r.c.phone) || '—'}</span><small class="muted cl-line"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18v12H3zM3 7l9 7 9-7"/></svg>${esc(r.c.email) || 'لا يوجد بريد'}</small></div></td>
           <td><div class="cl-debt"><b>${fmt(r.outstanding)} ج.م متبقي</b><small class="muted">أقساط: ${r.instCount}</small><small class="green">${r.active} عقود نشطة</small></div></td>
           <td><div class="cl-acts">
             <button class="act del" data-del="${r.c.id}" title="حذف" type="button">${ACT.del}</button>
             <button class="act edit" data-edit="${r.c.id}" title="تعديل" type="button">${ACT.edit}</button>
-            <button class="act file" data-file="${r.c.id}" title="العقود" type="button">${ACT.file}</button>
+            <button class="act file" data-file="${r.c.id}" title="رصيد افتتاحي" type="button">${ACT.file}</button>
             <button class="act eye" data-eye="${r.c.id}" title="التفاصيل" type="button">${ACT.eye}</button>
           </div></td></tr>`).join('') : '<tr><td colspan="4"><div class="empty">مفيش عملاء مطابقين</div></td></tr>';
       document.querySelectorAll('#cl-type button').forEach(b => b.classList.toggle('on', b.dataset.t === type));
@@ -2553,35 +2652,107 @@
       const r = openId && info.get(openId);
       if (!r) { box.innerHTML = ''; return; }
       box.innerHTML = `<div class="dpanel" style="margin-top:14px">
-        <div class="dpanel-h"><h4>${r.c.name}</h4><small class="muted">${ROLE[r.role]}${r.c.code ? ' · كود ' + r.c.code : ''}</small></div>
+        <div class="dpanel-h"><h4>${esc(r.c.name)}</h4><small class="muted">${ROLE[r.role]}${r.c.code ? ' · كود ' + r.c.code : ''}</small></div>
         <div class="cl-facts">
-          <div><span>الموبايل</span><b>${r.c.phone || '—'}</b></div>
-          <div><span>الرقم القومي</span><b>${r.c.nationalId || '—'}</b></div>
-          <div><span>العنوان</span><b>${r.c.address || '—'}</b></div>
-          <div><span>الضامن</span><b>${r.c.guarantorName ? r.c.guarantorName + ' — ' + r.c.guarantorPhone : '—'}</b></div>
+          <div><span>الموبايل</span><b>${esc(r.c.phone) || '—'}</b></div>
+          <div><span>الرقم القومي</span><b>${esc(r.c.nationalId) || '—'}</b></div>
+          <div><span>العنوان</span><b>${esc(r.c.address) || '—'}</b></div>
+          <div><span>الضامن</span><b>${r.c.guarantorName ? esc(r.c.guarantorName + ' — ' + r.c.guarantorPhone) : '—'}</b></div>
           <div><span>الحد الائتماني</span><b>${r.c.creditLimit ? fmt(r.c.creditLimit) + ' ج.م' : 'بدون حد'}</b></div>
         </div>
         ${r.mine.length ? `<div class="table-wrap" style="margin-top:12px"><table>
           <thead><tr><th>العقد</th><th>الجهاز</th><th>الإجمالي</th><th>المتبقي</th><th>الحالة</th></tr></thead>
-          <tbody>${r.mine.map((k, i) => `<tr><td>#${String(k.id).slice(0,6).toUpperCase()}</td><td>${k.device || '—'}</td><td>${fmt(k.totals?.totalAfterInterest || 0)}</td><td>${fmt(r.sums[i].outstanding)}</td><td>${r.sums[i].closed ? 'منتهي' : 'جاري'}</td></tr>`).join('')}</tbody></table></div>`
+          <tbody>${r.mine.map((k, i) => `<tr><td>#${String(k.id).slice(0,6).toUpperCase()}</td><td>${esc(k.device) || '—'}</td><td>${fmt(k.totals?.totalAfterInterest || 0)}</td><td>${fmt(r.sums[i].outstanding)}</td><td>${r.sums[i].closed ? 'منتهي' : 'جاري'}</td></tr>`).join('')}</tbody></table></div>`
           : '<p class="muted" style="margin-top:10px">مفيش عقود لهذا العميل.</p>'}
+        ${(openings || []).filter(o => o.clientId === r.c.id).map(o => `<p>رصيد افتتاحي ${o.type === 'credit' ? 'دائن' : 'مدين'}: <b>${fmt(o.amount)} ج.م</b> · ${esc(o.date)} · ${o.status === 'posted' ? 'معتمد' : `مسودة <button class="btn-small" type="button" data-post="${o.id}">اعتماد</button> <button class="btn-small ghost" type="button" data-drop="${o.id}">حذف المسودة</button>`}</p>`).join('')}
       </div>`;
+      box.querySelectorAll('[data-post],[data-drop]').forEach(b => b.onclick = async () => {
+        b.disabled = true;
+        try {
+          if (b.dataset.post) await updateDoc(doc(db, 'clientOpeningBalances', b.dataset.post), { status: 'posted', postedBy: who() });
+          else await deleteDoc(doc(db, 'clientOpeningBalances', b.dataset.drop));
+          renderClients();
+        } catch { b.disabled = false; alert('العملية دي للأدمن بس'); }
+      });
+    };
+
+    const modal = (html) => {
+      const bg = document.createElement('div');
+      bg.className = 'modal-bg';
+      bg.innerHTML = `<div class="modal" role="dialog" aria-modal="true">${html}<small class="ferr" data-msg></small></div>`;
+      viewEl.appendChild(bg);
+      bg.querySelector('[data-x]').onclick = () => bg.remove();
+      return { el: (q) => bg.querySelector(q), msg: (t) => bg.querySelector('[data-msg]').textContent = t };
+    };
+
+    const openDelete = (r) => {
+      const files = (openings || []).filter(o => o.clientId === r.c.id).length + (cases || []).filter(x => r.mine.some(k => k.id === x.contractId)).length;
+      const blocked = !openings || !cases || r.mine.length > 0 || files > 0;
+      const m = modal(`<h3>حذف العميل<br><small class="muted">${esc(r.c.name)}</small></h3>
+        <div class="warn"><b>تحذير: سيُحذف العميل نهائياً، ولا يمكن استرجاعه.</b>
+          <div class="counts"><div>عدد العقود<b>${r.mine.length}</b></div><div>عدد الملفات<b>${cases && openings ? files : '؟'}</b></div></div></div>
+        ${blocked ? '<p class="muted">مينفعش تحذف عميل ليه عقود أو ملفات، أو لو الملفات ما اتحملتش.</p>'
+          : '<label>كلمة مرور صاحب الشركة<input type="password" data-pw autocomplete="current-password"></label><button type="button" class="btn-small ghost" data-show>إظهار</button>'}
+        <div class="m-acts"><button type="button" class="btn-small ghost" data-x>إلغاء</button><button type="button" class="btn-danger" data-ok ${blocked ? 'disabled' : ''}>حذف نهائي</button></div>`);
+      if (blocked) return;
+      const pw = m.el('[data-pw]'), ok = m.el('[data-ok]');
+      m.el('[data-show]').onclick = () => pw.type = pw.type === 'password' ? 'text' : 'password';
+      ok.onclick = async () => {
+        if (!pw.value) return m.msg('اكتب كلمة المرور');
+        ok.disabled = true;
+        try {
+          await reauthenticateWithCredential(auth.currentUser, EmailAuthProvider.credential(auth.currentUser.email, pw.value));
+          await deleteDoc(doc(db, 'clients', r.c.id));
+          renderClients();
+        } catch (err) {
+          ok.disabled = false;
+          m.msg(err.code === 'permission-denied' ? 'الحذف لصاحب الشركة (الأدمن) بس' : String(err.code).startsWith('auth/') ? 'كلمة المرور غلط أو الدخول مرفوض' : 'مش قادر أحذف دلوقتي');
+        }
+      };
+    };
+
+    const openBalance = (r) => {
+      const m = modal(`<h3>إضافة رصيد افتتاحي: ${esc(r.c.name)}</h3>
+        <label>الفرع<select data-f="branchId"><option value="">الفرع الرئيسي</option>${(branches || []).map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select></label>
+        <label>نوع الرصيد<select data-f="type"><option value="debit">مديونية على العميل</option><option value="credit">رصيد دائن للعميل</option></select></label>
+        <small class="muted">الرصيد الدائن بيتخصم من صافي المستحق على العميل، ومش التزام برد مبلغ نقدي. الرصيد بيتحسب بعد الاعتماد.</small>
+        <label>القيمة<input data-f="amount" type="number" step="0.01" min="0"></label>
+        <label>التاريخ<input data-f="date" type="date" value="${today}"></label>
+        <label>ملاحظات<textarea data-f="notes" rows="2"></textarea></label>
+        <button type="button" class="btn-primary" data-ok>حفظ المسودة</button><button type="button" class="btn-small ghost" data-x>إلغاء</button>`);
+      const ok = m.el('[data-ok]');
+      ok.onclick = async () => {
+        const f = {};
+        ['branchId', 'type', 'amount', 'date', 'notes'].forEach(k => f[k] = m.el(`[data-f="${k}"]`).value);
+        let data;
+        try { data = validateOpening(f); } catch (err) { return m.msg(err.message); }
+        ok.disabled = true;
+        try {
+          await addDoc(collection(db, 'clientOpeningBalances'), { ...data, clientId: r.c.id, createdBy: who(), createdAt: serverTimestamp() });
+          renderClients();
+        } catch { ok.disabled = false; m.msg('مش قادر أحفظ. تأكد إن firestore.rules منشورة'); }
+      };
     };
 
     const bindActs = () => {
       document.querySelectorAll('[data-eye]').forEach(b => b.onclick = () => { openId = openId === b.dataset.eye ? null : b.dataset.eye; drawDetail(); });
-      document.querySelectorAll('[data-file]').forEach(b => b.onclick = () => render('sales.invoices'));
+      document.querySelectorAll('[data-file]').forEach(b => b.onclick = () => openBalance(info.get(b.dataset.file)));
       document.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => renderClientForm(renderClients, info.get(b.dataset.edit).c));
-      document.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
-        const r = info.get(b.dataset.del);
-        if (r.mine.length) { alert('مينفعش تحذف عميل ليه عقود. اقفل العقود الأول أو سيبه.'); return; }
-        if (!confirm(`تحذف العميل ${r.c.name}؟`)) return;
-        try { await deleteDoc(doc(db, 'clients', r.c.id)); renderClients(); }
-        catch (err) { alert('مش قادر أحذف العميل. الحذف للأدمن بس.'); }
-      });
+      document.querySelectorAll('[data-del]').forEach(b => b.onclick = () => openDelete(info.get(b.dataset.del)));
     };
 
     document.getElementById('cl-new').onclick = () => renderClientForm(renderClients);
+    document.getElementById('cl-codes').onclick = async (e) => {
+      const list = missingCodes(clients);
+      if (!list.length) return;
+      e.target.disabled = true;
+      try {
+        const batch = writeBatch(db);
+        list.slice(0, 500).forEach(x => batch.update(doc(db, 'clients', x.id), { code: x.code }));
+        await batch.commit();
+        renderClients();
+      } catch { e.target.disabled = false; alert('مش قادر أولّد الأكواد دلوقتي'); }
+    };
     document.getElementById('cl-csv').onclick = () => {
       const csv = toCSV(rows, [
         { label: 'الاسم', get: r => r.c.name }, { label: 'الموبايل', get: r => r.c.phone || '' },

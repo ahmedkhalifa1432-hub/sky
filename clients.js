@@ -60,3 +60,23 @@ export function clientRole(client, allClients, hasContracts) {
   if (isGuarantor) return 'guarantor';
   return 'client';
 }
+
+// صافي الأرصدة الافتتاحية المعتمدة بالقروش: مديونية (+) أو رصيد دائن (-)
+export function openingNet(list, clientId) {
+  return list.filter(o => o.clientId === clientId && o.status === 'posted')
+    .reduce((s, o) => s + (o.type === 'credit' ? -o.amount : o.amount), 0);
+}
+
+export function validateOpening(f) {
+  const amount = Math.round(Number(f.amount) * 100);
+  if (!Number.isSafeInteger(amount) || amount <= 0) throw new Error('اكتب قيمة أكبر من صفر');
+  if (!['debit', 'credit'].includes(f.type)) throw new Error('نوع الرصيد غير صحيح');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(f.date || '')) throw new Error('اكتب التاريخ');
+  return { amount, type: f.type, date: f.date, branchId: f.branchId || '', notes: (f.notes || '').trim(), status: 'draft' };
+}
+
+// أكواد للعملاء اللي مالهمش كود، بعد أكبر كود موجود
+export function missingCodes(clients) {
+  let n = Math.max(0, ...clients.map(c => c.code || 0));
+  return clients.filter(c => !c.code).map(c => ({ id: c.id, code: ++n }));
+}

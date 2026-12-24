@@ -1,5 +1,5 @@
 import assert from 'node:assert';
-import { validateClient, normalizePhone, clientRole } from './clients.js';
+import { validateClient, normalizePhone, clientRole, openingNet, validateOpening, missingCodes } from './clients.js';
 
 assert.strictEqual(normalizePhone('+20 101 234 5678'), '01012345678');
 assert.strictEqual(normalizePhone('0020 112 345 6789'), '01123456789');
@@ -35,3 +35,8 @@ assert.strictEqual(clientRole(all[1], all, true), 'both', 'ضامن وعنده �
 assert.strictEqual(clientRole(all[2], all, false), 'client');
 
 console.log('✓ العملاء: الحقول الجديدة والتحقق منها، والدور (عميل/ضامن/الاتنين)');
+assert.strictEqual(openingNet([{ clientId: 'a', type: 'debit', amount: 500, status: 'posted' }, { clientId: 'a', type: 'credit', amount: 200, status: 'posted' }, { clientId: 'a', type: 'debit', amount: 9, status: 'draft' }], 'a'), 300);
+assert.strictEqual(validateOpening({ amount: '10.5', type: 'debit', date: '2026-12-24' }).amount, 1050);
+assert.throws(() => validateOpening({ amount: '0', type: 'debit', date: '2026-12-24' }));
+assert.deepStrictEqual(missingCodes([{ id: 'x', code: 2 }, { id: 'y' }]), [{ id: 'y', code: 3 }]);
+console.log('✓ العملاء: الرصيد الافتتاحي والأكواد');

@@ -135,6 +135,21 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // الملفات القانونية: بتتحدث بالمتابعة، ومفيش حذف
+    match /legalCases/{id} {
+      allow read, create, update: if isActiveUser();
+      allow delete: if false;
+    }
+
+    // أرصدة افتتاحية: مسودة، والاعتماد والحذف للأدمن، والمعتمد مبيتغيرش
+    match /clientOpeningBalances/{id} {
+      allow read: if isActiveUser();
+      allow create: if isActiveUser() && request.resource.data.status == 'draft';
+      allow update: if isAdmin() && resource.data.status == 'draft'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'postedBy']);
+      allow delete: if isAdmin() && resource.data.status == 'draft';
+    }
+
     match /inventory/{id} {
       allow read, create, update: if isActiveUser();
       allow delete: if isAdmin();
