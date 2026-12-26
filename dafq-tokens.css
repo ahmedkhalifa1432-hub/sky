@@ -1,0 +1,22 @@
+@font-face{font-family:'DafqAr';font-weight:400;font-display:swap;src:url(ibm-plex-sans-arabic-arabic-400-normal.woff2) format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFF;}
+@font-face{font-family:'DafqEn';font-weight:400;font-display:swap;src:url(inter-latin-400-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+2000-206F,U+20AC;}
+@font-face{font-family:'DafqAr';font-weight:600;font-display:swap;src:url(ibm-plex-sans-arabic-arabic-600-normal.woff2) format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFF;}
+@font-face{font-family:'DafqEn';font-weight:600;font-display:swap;src:url(inter-latin-600-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+2000-206F,U+20AC;}
+@font-face{font-family:'DafqAr';font-weight:700;font-display:swap;src:url(ibm-plex-sans-arabic-arabic-700-normal.woff2) format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFF;}
+@font-face{font-family:'DafqEn';font-weight:700;font-display:swap;src:url(inter-latin-700-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+2000-206F,U+20AC;}
+:root{
+  --navy:#09265f; --blue:#087bee; --blue-2:#066acd; --light-blue:#eaf2fc; --white:#fff;
+  --bg:#f5f8fd; --surface:#fff; --field:#f8fafe; --text:#14213d; --muted:#5f6f8d; --line:#dbe5f3; --soft:var(--light-blue);
+  --ok:#16a36a; --warn:#e9a23b; --err:#c93636;
+  --font:'DafqEn','DafqAr',system-ui,sans-serif;
+  --fs-s:13px; --fs-m:15px; --fs-l:18px; --fs-xl:28px;
+  --s1:8px; --s2:12px; --s3:16px; --s4:24px; --s5:40px;
+  --r-s:8px; --r-m:12px; --r-l:20px;
+  --shadow:0 20px 45px -28px rgba(9,38,95,.35);
+  color-scheme:light;
+}
+:root[data-theme="dark"]{
+  --bg:#0a1224; --surface:#111c36; --field:#0d172e; --text:#e9effb; --muted:#97a7c8; --line:#243457; --soft:#162a4f;
+  --blue:#3b97f5; --blue-2:#62adf8; --err:#ff7b7b; --shadow:0 24px 50px -24px rgba(0,0,0,.65);
+  color-scheme:dark;
+}

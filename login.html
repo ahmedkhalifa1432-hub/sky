@@ -3,67 +3,98 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SKY | تسجيل الدخول</title>
+<title>دفق | تسجيل الدخول</title>
+<link rel="icon" type="image/png" sizes="32x32" href="icon-32.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#09265f">
+<script>
+  // نفس مفتاح app.html، عشان الاختيار ينتقل للنظام
+  (function(){var t;try{t=localStorage.getItem('sky-theme')}catch(e){}
+  if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';
+  document.documentElement.dataset.theme=t;try{localStorage.setItem('sky-theme',t)}catch(e){}})();
+</script>
+<link rel="stylesheet" href="dafq-tokens.css">
 <style>
-  :root { --bg:#0b1220; --card:#111a2c; --line:#23304a; --text:#e6edf8; --muted:#8b98b2; --accent:#0ea5e9; --accent2:#0284c7; --err:#f87171; }
-  body.light { --bg:#f4f7fb; --card:#ffffff; --line:#dbe3ef; --text:#0f172a; --muted:#64748b; }
-  * { box-sizing: border-box; }
-  html, body { height: 100%; margin: 0; }
-  body { font-family: system-ui, "Segoe UI", Tahoma, sans-serif; background: var(--bg); color: var(--text); display: flex; align-items: center; justify-content: center; padding: 24px; transition: background .2s; }
-  .top { position: fixed; top: 16px; inset-inline-start: 16px; display: flex; gap: 8px; }
-  .btn-ghost { background: var(--card); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; cursor: pointer; font: inherit; font-size: 14px; }
-  .card { width: 100%; max-width: 420px; background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 32px 28px; box-shadow: 0 20px 50px rgba(0,0,0,.18); }
-  .brand { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
-  .logo { width: 44px; height: 44px; border-radius: 12px; background: linear-gradient(135deg, var(--accent), var(--accent2)); display: grid; place-items: center; color: #fff; font-weight: 800; font-size: 18px; }
-  .brand b { font-size: 20px; letter-spacing: .5px; }
-  h1 { font-size: 22px; margin: 0 0 6px; }
-  .sub { color: var(--muted); font-size: 14px; margin: 0 0 24px; }
-  label { display: block; font-size: 13px; font-weight: 600; margin: 14px 0 6px; }
-  input[type=email], input[type=password], input[type=text] { width: 100%; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: transparent; color: var(--text); font: inherit; font-size: 15px; direction: ltr; text-align: start; }
-  input:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: transparent; }
-  .field-err { color: var(--err); font-size: 12px; margin-top: 6px; min-height: 16px; }
-  .row { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; font-size: 13px; }
-  .row a { color: var(--accent); text-decoration: none; }
-  .check { display: flex; align-items: center; gap: 8px; color: var(--muted); }
-  .submit { width: 100%; margin-top: 20px; padding: 13px; border: 0; border-radius: 12px; background: var(--accent); color: #fff; font: inherit; font-weight: 700; font-size: 16px; cursor: pointer; }
-  .submit:disabled { opacity: .6; cursor: default; }
-  .alert { margin-top: 14px; padding: 10px 12px; border-radius: 10px; font-size: 13px; display: none; }
-  .alert.error { display: block; background: rgba(248,113,113,.12); color: var(--err); }
-  .alert.ok { display: block; background: rgba(34,197,94,.12); color: #22c55e; }
-  .footer { margin-top: 22px; text-align: center; color: var(--muted); font-size: 12px; }
+  *{box-sizing:border-box} body{margin:0;font-family:var(--font);background:var(--bg);color:var(--text);min-height:100vh;min-height:100dvh}
+  .shell{display:grid;grid-template-columns:1.1fr 1fr;min-height:100vh;min-height:100dvh}
+  .story{position:relative;overflow:hidden;background:var(--navy);color:#fff;padding:var(--s5) clamp(24px,4vw,64px);display:flex;flex-direction:column;justify-content:space-between;gap:var(--s4)}
+  .story::before{content:"";position:absolute;inset:0;background:radial-gradient(60% 50% at 20% 85%,rgba(8,123,238,.55),transparent 70%),radial-gradient(40% 35% at 85% 10%,rgba(0,185,242,.22),transparent 70%)}
+  .story>*{position:relative}
+  .plate{align-self:flex-start;background:#fff;border-radius:var(--r-m);padding:12px 18px;line-height:0} .plate img{width:176px;height:auto}
+  h2{font-size:clamp(28px,3vw,44px);line-height:1.45;margin:0 0 var(--s2);max-width:15em} .story p{margin:0;color:#c6d6f5;font-size:17px;line-height:1.9;max-width:34em}
+  .flow{width:100%;max-width:560px;align-self:center}
+  .flow path{fill:none;stroke:#3fb8ff;stroke-width:2;stroke-dasharray:6 10;animation:run 2.4s linear infinite}
+  .flow rect{fill:#193a78;stroke:rgba(255,255,255,.22)} .flow text{fill:#fff;font:600 14px var(--font);text-anchor:middle} .flow circle{fill:#fff}
+  @keyframes run{to{stroke-dashoffset:-32}}
+  .mini{display:grid;grid-template-columns:1fr 1fr;gap:var(--s2)}
+  .mini>div{border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06);border-radius:var(--r-m);padding:var(--s2) var(--s3);font-size:var(--fs-s);color:#c6d6f5}
+  .bars{display:flex;align-items:flex-end;gap:6px;height:36px;margin-top:8px} .bars i{flex:1;background:linear-gradient(#37c4ff,#087bee);border-radius:4px 4px 0 0}
+  .steps{display:flex;align-items:center;margin-top:8px;height:36px} .steps i{width:12px;height:12px;border-radius:50%;background:#37c4ff} .steps b{flex:1;height:2px;background:rgba(255,255,255,.25)}
+  .access{display:grid;place-items:center;padding:72px var(--s4) var(--s4);position:relative}
+  .theme{position:absolute;top:var(--s4);inset-inline-end:var(--s4);height:44px;padding:0 var(--s3);display:flex;gap:var(--s1);align-items:center;border:1px solid var(--line);border-radius:var(--r-m);background:var(--surface);color:var(--text);font:600 var(--fs-s) var(--font);cursor:pointer}
+  .theme svg{width:18px;height:18px}
+  .card{width:100%;max-width:430px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-l);box-shadow:var(--shadow);padding:clamp(24px,3vw,40px)}
+  h1{margin:0;font-size:var(--fs-xl)} .sub{color:var(--muted);margin:6px 0 var(--s4);font-size:var(--fs-m)}
+  label{display:block;font-weight:600;font-size:var(--fs-s);margin-bottom:6px}
+  input[type=email],input[type=password],input[type=text]{width:100%;height:50px;padding:0 14px;border:1px solid var(--line);border-radius:var(--r-m);background:var(--field);color:var(--text);font:16px var(--font);direction:ltr;text-align:right;transition:border-color .15s,box-shadow .15s}
+  input:focus{outline:0;border-color:var(--blue);box-shadow:0 0 0 4px rgba(8,123,238,.18)}
+  input:-webkit-autofill{-webkit-box-shadow:0 0 0 40px var(--field) inset;-webkit-text-fill-color:var(--text)}
+  .pw{position:relative} .pw input{padding-left:52px!important} .eye{position:absolute;left:3px;top:3px;width:44px;height:44px;border:0;background:none;color:var(--muted);cursor:pointer;border-radius:var(--r-s)} .eye svg{width:20px;height:20px} .eye[aria-pressed=true]{color:var(--blue)}
+  .field-err{color:var(--err);font-size:var(--fs-s);min-height:22px;padding-top:2px}
+  .row{display:flex;justify-content:space-between;align-items:center;gap:var(--s2);margin-bottom:var(--s3)}
+  .check{display:flex;align-items:center;gap:var(--s1);margin:0;min-height:44px;cursor:pointer} .check input{width:18px;height:18px;accent-color:var(--blue)}
+  a{color:var(--blue-2);font-size:var(--fs-s);font-weight:600;text-decoration:none} a:hover{text-decoration:underline}
+  .submit{width:100%;height:52px;border:0;border-radius:var(--r-m);background:#066fd8;color:#fff;font:700 var(--fs-m) var(--font);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px;box-shadow:0 12px 24px -14px #087bee;transition:background .15s,transform .1s}
+  .submit:hover{background:#055fba} .submit:active{transform:translateY(1px)} .submit:disabled{opacity:.75;cursor:wait}
+  .submit:disabled::before{content:"";width:16px;height:16px;border-radius:50%;border:2px solid rgba(255,255,255,.4);border-top-color:#fff;animation:spin .7s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .alert{display:none;margin-top:var(--s3);padding:var(--s2) var(--s3);border-radius:var(--r-m);font-size:var(--fs-s);border:1px solid} .alert.error{display:block;color:var(--err);border-color:var(--err);background:rgba(220,76,76,.1)} .alert.ok{display:block;color:var(--text);border-color:var(--ok);background:rgba(22,163,106,.12)}
+  .footer{margin-top:var(--s4);text-align:center;color:var(--muted);font-size:var(--fs-s)}
+  :focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+  @media (max-width:900px){ .shell{grid-template-columns:1fr;grid-template-rows:auto 1fr} .story{padding:var(--s3) var(--s4) var(--s4)} .flow,.mini,.story p{display:none} h2{font-size:20px;margin:0} .plate img{width:130px} .access{padding:72px var(--s3) var(--s4);align-content:start} .theme{top:var(--s2)} }
+  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
-<div class="top">
-  <button class="btn-ghost" id="theme" type="button">🌓</button>
-</div>
-
-<main class="card">
-  <div class="brand"><div class="logo">S</div><b>SKY</b></div>
-  <h1>تسجيل الدخول</h1>
-  <p class="sub">ادخل بياناتك للمتابعة.</p>
-
-  <form id="login-form" novalidate>
-    <label for="email">البريد الإلكتروني</label>
-    <input id="email" type="email" autocomplete="username" placeholder="name@company.com">
-    <div class="field-err" id="email-err"></div>
-
-    <label for="password">كلمة المرور</label>
-    <input id="password" type="password" autocomplete="current-password">
-    <div class="field-err" id="password-err"></div>
-
-    <div class="row">
-      <label class="check"><input type="checkbox" id="remember"> تذكرني</label>
-      <a href="#" id="forgot">نسيت كلمة المرور؟</a>
+<div class="shell">
+  <aside class="story">
+    <div class="plate"><img src="dafq-logo.png" alt="دفق DAFQ"></div>
+    <div><h2>كل عمليات شركتك في تدفّق واحد</h2><p>دفق يجمع العملاء والعقود والمخازن والحسابات في منظومة واحدة، فتنتقل المعلومة من قسم للتاني من غير ما تكتبها مرتين.</p></div>
+    <svg class="flow" viewBox="0 0 520 300" aria-hidden="true"><path d="M90 55 C190 55 170 150 260 150"/><path d="M430 55 C330 55 350 150 260 150"/><path d="M90 245 C190 245 170 150 260 150"/><path d="M430 245 C330 245 350 150 260 150"/><g transform="translate(90 55)"><rect x="-58" y="-19" width="116" height="38" rx="12"/><text y="5">العقود</text></g><g transform="translate(430 55)"><rect x="-58" y="-19" width="116" height="38" rx="12"/><text y="5">العملاء</text></g><g transform="translate(90 245)"><rect x="-58" y="-19" width="116" height="38" rx="12"/><text y="5">المخازن</text></g><g transform="translate(430 245)"><rect x="-58" y="-19" width="116" height="38" rx="12"/><text y="5">الخزينة</text></g><circle cx="260" cy="150" r="48"/><image href="dafq-mark.png" x="226" y="128" width="68" height="44"/></svg>
+    <div class="mini" aria-hidden="true"><div>التحصيلات<div class="bars"><i style="height:40%"></i><i style="height:65%"></i><i style="height:52%"></i><i style="height:80%"></i><i style="height:70%"></i><i style="height:100%"></i></div></div><div>مسار العملية<div class="steps"><i></i><b></b><i></i><b></b><i></i><b></b><i></i></div></div></div>
+  </aside>
+  <main class="access">
+    <button class="theme" id="theme" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10z"/></svg><span id="theme-label"></span></button>
+    <div class="card">
+      <h1>أهلاً بيك في دفق</h1>
+      <p class="sub">سجّل الدخول عشان تكمل شغلك.</p>
+      <form id="login-form" novalidate>
+        <label for="email">البريد الإلكتروني</label>
+        <input id="email" type="email" autocomplete="username" placeholder="name@company.com">
+        <div class="field-err" id="email-err" role="alert"></div>
+        <label for="password">كلمة المرور</label>
+        <div class="pw"><input id="password" type="password" autocomplete="current-password">
+          <button class="eye" id="eye" type="button" aria-label="إظهار كلمة المرور" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
+        <div class="field-err" id="password-err" role="alert"></div>
+        <div class="row"><label class="check"><input type="checkbox" id="remember"> تذكرني</label><a href="#" id="forgot">نسيت كلمة المرور؟</a></div>
+        <button class="submit" id="submit" type="submit">دخول</button>
+        <div class="alert" id="alert" role="status"></div>
+      </form>
+      <div class="footer">دفق DAFQ لإدارة الأعمال</div>
     </div>
-
-    <button class="submit" id="submit" type="submit">دخول</button>
-    <div class="alert" id="alert" role="status"></div>
-  </form>
-
-  <div class="footer">SKY — نظام إدارة الأقساط</div>
-</main>
-
+  </main>
+</div>
+<script>
+  (function(){
+    var root=document.documentElement, label=document.getElementById('theme-label');
+    function paint(){label.textContent=root.dataset.theme==='dark'?'الوضع الفاتح':'الوضع الداكن'}
+    document.getElementById('theme').onclick=function(){root.dataset.theme=root.dataset.theme==='dark'?'light':'dark';try{localStorage.setItem('sky-theme',root.dataset.theme)}catch(e){}paint()};
+    paint();
+    var eye=document.getElementById('eye'), pw=document.getElementById('password');
+    eye.onclick=function(){var show=pw.type==='password';pw.type=show?'text':'password';eye.setAttribute('aria-pressed',show);eye.setAttribute('aria-label',show?'إخفاء كلمة المرور':'إظهار كلمة المرور')};
+  })();
+</script>
 <script type="module">
   import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
   import { getAuth, signInWithEmailAndPassword, sendPasswordResetEmail, setPersistence, browserLocalPersistence, browserSessionPersistence } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
@@ -86,8 +117,6 @@
 
   const showAlert = (type, msg) => { const a = $('alert'); a.className = 'alert ' + type; a.textContent = msg; };
   const clearErrors = () => { ['email','password'].forEach(k => $(k + '-err').textContent = ''); };
-
-  $('theme').onclick = () => document.body.classList.toggle('light');
 
   $('login-form').addEventListener('submit', async (ev) => {
     ev.preventDefault();

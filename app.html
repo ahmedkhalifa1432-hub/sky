@@ -3,10 +3,12 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>SKY</title>
+<title>دفق | DAFQ</title>
+<link rel="icon" type="image/png" sizes="32x32" href="icon-32.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#09265f">
 <style>
-  :root { --bg:#0b1220; --panel:#111a2c; --line:#23304a; --text:#e6edf8; --muted:#8b98b2; --accent:#0ea5e9; --err:#f87171; }
-  body.light { --bg:#f4f7fb; --panel:#ffffff; --line:#dbe3ef; --text:#0f172a; --muted:#64748b; }
   * { box-sizing:border-box; }
   body { margin:0; font-family:system-ui,"Segoe UI",Tahoma,sans-serif; background:var(--bg); color:var(--text); display:flex; min-height:100vh; }
   aside { width:260px; background:var(--panel); border-inline-start:1px solid var(--line); padding:20px 12px; display:flex; flex-direction:column; gap:4px; }
@@ -258,7 +260,6 @@
   body.side-collapsed .logout, body.side-collapsed .theme-btn { font-size:0; }
   body.side-collapsed .logout::before { content:"⎋"; font-size:18px; }
   body.side-collapsed .theme-btn .ico svg { width:16px; height:16px; }
-  body.light { --bg:#f4f7fb; --panel:#ffffff; --line:#dbe3ef; --text:#0f172a; --muted:#64748b; }
   body.light .dcard.hi { color:#fff; }
   body.light input, body.light select, body.light textarea { background:#fff; }
   body.light .hero { background:linear-gradient(120deg,#e6f7f1 0%,#eaf3ff 60%,#f4f7fb 100%); }
@@ -443,18 +444,22 @@
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { transition:none !important; animation:none !important; }
   }
+
 </style>
+<script>(function(){var t;try{t=localStorage.getItem('sky-theme')}catch(e){}if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t;try{localStorage.setItem('sky-theme',t)}catch(e){}})();</script>
+<link rel="stylesheet" href="dafq-tokens.css">
+<link rel="stylesheet" href="dafq-app.css">
 </head>
 <body>
 <header class="mtop" id="mtop">
   <button class="menu-btn" id="menu-btn" type="button" aria-label="القائمة">☰</button>
-  <b class="mtop-title" id="mtop-title">SKY</b>
+  <b class="mtop-title" id="mtop-title">دفق</b>
   <button class="menu-btn mtop-theme" id="mtop-theme" type="button" aria-label="الوضع">◐</button>
 </header>
 <div class="scrim" id="scrim"></div>
 <aside>
   <div class="brand-row">
-    <div class="brand"><span class="brand-logo">S</span><b>SKY</b></div>
+    <div class="brand"><img class="bl on-dark" src="dafq-logo-dark.png" alt="دفق DAFQ"><img class="bl on-light" src="dafq-logo.png" alt="دفق DAFQ"><img class="bm on-dark" src="dafq-mark-dark.png" alt="دفق"><img class="bm on-light" src="dafq-mark.png" alt="دفق"></div>
     <button class="side-toggle" id="side-toggle" type="button" aria-label="طي القائمة">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
     </button>
@@ -547,6 +552,7 @@
   const MOON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 13A9 9 0 1111 3a7 7 0 0010 10z"/></svg>';
   function applyTheme(light) {
     document.body.classList.toggle('light', light);
+    document.documentElement.dataset.theme = light ? 'light' : 'dark';
     const ico = document.getElementById('theme-ico'), lbl = document.getElementById('theme-lbl');
     if (ico) ico.innerHTML = light ? MOON : SUN;
     if (lbl) lbl.textContent = light ? 'الوضع الداكن' : 'الوضع الفاتح';
@@ -575,8 +581,8 @@
   let pendingInstFilter = null;
   function render(key) {
     if (typeof openGroupFor === 'function') openGroupFor(key);
-    titleEl.textContent = findLabel(key) || 'SKY';
-    const mt = document.getElementById('mtop-title'); if (mt) mt.textContent = findLabel(key) || 'SKY';
+    titleEl.textContent = findLabel(key) || 'دفق';
+    const mt = document.getElementById('mtop-title'); if (mt) mt.textContent = findLabel(key) || 'دفق';
     document.body.classList.remove('menu-open');
     const head = titleEl.parentElement;
     if (key === 'dashboard') renderDashboard();
@@ -1903,22 +1909,40 @@
   const money = (v) => Math.round(Number(v || 0) * 100);
 
   // نافذة حفظ موحدة: build بيتحقق ويرجع البيانات
-  function finForm(title, body, col, build, done) {
-    const m = popup(title, box('', body) + '<small class="ferr" data-msg></small><button type="button" class="btn-primary" data-ok>حفظ</button>');
+  function finForm(title, body, col, build, done, draftCol) {
+    const m = popup(title, box('', body) + '<small class="ferr" data-msg></small><button type="button" class="btn-primary" data-ok>حفظ</button>' + (draftCol ? '<button type="button" class="btn-small ghost" data-draft>حفظ كمسودة</button>' : ''));
     const ok = m.querySelector('[data-ok]'), msg = m.querySelector('[data-msg]');
-    ok.onclick = async () => {
+    const save = async (target) => {
       const f = {}; m.querySelectorAll('[data-f]').forEach(e => f[e.dataset.f] = e.value.trim());
       let data;
       try { if (f.date > todayStr()) throw new Error('التاريخ مينفعش يكون في المستقبل'); data = build(f); } catch (err) { msg.textContent = err.message; return; }
       ok.disabled = true;
-      try { await addDoc(collection(db, col), { ...data, by: who(), createdAt: serverTimestamp() }); done(); }
+      try { await addDoc(collection(db, data.later ? 'pendingExpenses' : target), { ...data, by: who(), createdAt: serverTimestamp() }); done(); }
       catch { ok.disabled = false; msg.textContent = 'مش قادر أحفظ. تأكد إن firestore.rules منشورة'; }
     };
+    ok.onclick = () => save(col);
+    if (draftCol) m.querySelector('[data-draft]').onclick = () => save(draftCol);
+  }
+
+  // صندوق المستندات المعلقة: اعتماد أو إلغاء
+  function pendingBox(title, list, label, col, target, rerender) {
+    if (!list.length) return;
+    viewEl.insertAdjacentHTML('beforeend', box(title, list.map(d => `<div class="pf-row"><span>${label(d)}</span><span><button type="button" class="btn-small" data-go="${col}:${d.id}">اعتماد</button> <button type="button" class="btn-small ghost" data-no="${col}:${d.id}">إلغاء</button></span></div>`).join('')));
+    viewEl.querySelectorAll(`[data-go^="${col}:"], [data-no^="${col}:"]`).forEach(b => b.onclick = async () => {
+      const id = (b.dataset.go || b.dataset.no).split(':')[1];
+      b.disabled = true;
+      try {
+        const batch = writeBatch(db);
+        if (b.dataset.go) { const { id: _, ...data } = list.find(d => d.id === id); batch.set(doc(collection(db, target)), { ...data, date: todayStr(), by: who(), createdAt: serverTimestamp() }); }
+        batch.delete(doc(db, col, id));
+        await batch.commit(); rerender();
+      } catch { b.disabled = false; alert('مش قادر أنفذ دلوقتي'); }
+    });
   }
 
   // قائمة بفلاتر: بحث ونوع ومن/إلى تاريخ
   function finList(filterLabel, options, heads, rows, textOf, keyOf, row) {
-    viewEl.insertAdjacentHTML('beforeend', box('البحث والتصفية', `<div class="lg-filters" style="margin:0"><label>بحث<input id="fn-q"></label><label>${filterLabel}<select id="fn-k"><option value="">الكل</option>${options.map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select></label><label>من تاريخ<input type="date" id="fn-from"></label><label>إلى تاريخ<input type="date" id="fn-to"></label></div>`)
+    viewEl.insertAdjacentHTML('beforeend', box('البحث والتصفية', `<div class="lg-filters" style="margin:0"><label>بحث<input id="fn-q"></label><label>${filterLabel}<select id="fn-k"><option value="">الكل</option>${options.map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select></label><label>من تاريخ<input type="date" id="fn-from"></label><label>إلى تاريخ<input type="date" id="fn-to"></label><button type="button" class="btn-small ghost" id="fn-csv">تصدير Excel</button></div>`)
       + `<div class="table-wrap cl-card"><table><thead><tr>${heads.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody id="fn-body"></tbody></table></div>`);
     const val = (id) => document.getElementById(id).value;
     const draw = () => {
@@ -1927,6 +1951,14 @@
       document.getElementById('fn-body').innerHTML = list.map(row).join('') || `<tr><td colspan="${heads.length}" class="muted">مفيش حركات</td></tr>`;
     };
     ['fn-q', 'fn-k', 'fn-from', 'fn-to'].forEach(id => document.getElementById(id).oninput = draw);
+    document.getElementById('fn-csv').onclick = () => {
+      // علامة ’ قبل أي خلية ممكن Excel يعتبرها معادلة
+      const cell = (v) => { const t = v.replace(/\s+/g, ' ').trim(); return '"' + (/^[=+@-]/.test(t) ? "'" : '') + t.replace(/"/g, '""') + '"'; };
+      const csv = [...viewEl.querySelectorAll('.cl-card tr')].map(tr => [...tr.children].filter(td => !td.querySelector('button')).map(td => cell(td.textContent)).join(',')).join('\n');
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }));
+      link.download = 'dafq-' + todayStr() + '.csv'; link.click(); URL.revokeObjectURL(link.href);
+    };
     draw();
   }
 
@@ -1947,27 +1979,54 @@
       f => { const amount = money(f.amount); if (f.from === f.to) throw new Error('اختار حسابين مختلفين'); if (amount <= 0) throw new Error('المبلغ لازم يكون أكبر من صفر'); if (amount > (bal[f.from] || 0)) throw new Error('الرصيد مش كفاية'); return { from: f.from, to: f.to, amount, date: f.date }; }, renderCashbox);
   }
 
+  async function payExpense(id, list, accounts) {
+    const m = popup('سداد مصروف', box('', `<label>من خزنة<select data-acc>${accountOptions(accounts)}</select></label>`) + '<button type="button" class="btn-primary" data-ok>تأكيد السداد</button>');
+    m.querySelector('[data-ok]').onclick = async (e) => {
+      e.target.disabled = true;
+      const { id: _, later, ...data } = list.find(x => x.id === id);
+      try {
+        const batch = writeBatch(db);
+        batch.set(doc(collection(db, 'expenses')), { ...data, accountId: m.querySelector('[data-acc]').value, date: todayStr(), by: who(), createdAt: serverTimestamp() });
+        batch.delete(doc(db, 'pendingExpenses', id));
+        await batch.commit(); renderExpenses();
+      } catch { e.target.disabled = false; alert('مش قادر أسجل السداد'); }
+    };
+  }
+
   async function renderVouchers() {
     viewEl.innerHTML = '<p class="muted">جاري التحميل...</p>';
-    const [vouchers, accounts, { ACCOUNTS }] = await Promise.all([readAll('vouchers'), cashAccounts(), import('./accounting.js')]);
+    const [vouchers, accounts, { ACCOUNTS }, drafts, cfg] = await Promise.all([readAll('vouchers'), cashAccounts(), import('./accounting.js'), readAll('voucherDrafts'), readAll('settings')]);
+    const reversed = new Set(vouchers.map(v => v.reversalOf).filter(Boolean)), acc = cfg.find(x => x.id === 'accounting') || {};
     const names = new Map(accounts.map(a => [a.id, a.name]));
     viewEl.innerHTML = buyHead('سندات القبض والصرف', `حركة السندات وأثرها على الخزنة · ${vouchers.length} سند`, '<button class="btn-primary" type="button" data-new="receipt">+ سند قبض</button><button class="btn-danger btn-small" type="button" data-new="payment">+ سند صرف</button>', FIN);
-    finList('النوع', [['receipt', 'سند قبض'], ['payment', 'سند صرف']], ['رقم السند', 'التاريخ', 'النوع', 'الحساب', 'الوصف', 'المبلغ'], vouchers, v => [v.id.slice(0, 6).toUpperCase(), v.party, v.reason].join(' '), v => v.type,
-      v => `<tr><td>#${v.id.slice(0, 6).toUpperCase()}</td><td>${v.date}</td><td><span class="tag">${v.type === 'receipt' ? 'قبض' : 'صرف'}</span></td><td>${names.get(v.accountId || 'main') || '—'}</td><td>${v.party || '—'}<br><small class="muted">${v.reason || ''}</small></td><td><b>${fmt(v.amount)}</b></td></tr>`);
+    finList('النوع', [['receipt', 'سند قبض'], ['payment', 'سند صرف']], ['رقم السند', 'التاريخ', 'النوع', 'الحساب', 'الوصف', 'المبلغ', 'الحالة'], vouchers, v => [v.id.slice(0, 6).toUpperCase(), v.party, v.reason].join(' '), v => v.type,
+      v => `<tr><td>#${v.id.slice(0, 6).toUpperCase()}</td><td>${v.date}</td><td><span class="tag">${v.type === 'receipt' ? 'قبض' : 'صرف'}</span></td><td>${names.get(v.accountId || 'main') || '—'}</td><td>${v.party || '—'}<br><small class="muted">${v.reason || ''}</small></td><td><b>${fmt(v.amount)}</b></td><td>${v.reversalOf ? 'قيد عكسي' : reversed.has(v.id) ? 'معكوس' : `مُرحّل <button type="button" class="btn-small ghost" data-rev="${v.id}">عكس</button>`}</td></tr>`);
+    document.getElementById('fn-body').closest('.cl-card').onclick = async (e) => {
+      const v = vouchers.find(x => x.id === e.target.dataset.rev);
+      if (!v) return;
+      e.target.disabled = true;
+      const { id, createdAt, ...data } = v;
+      const counterAccount = v.counterAccount || (v.type === 'receipt' ? acc.receiptAccount || '4300' : acc.paymentAccount || '5200');
+      try { await addDoc(collection(db, 'vouchers'), { ...data, type: v.type === 'receipt' ? 'payment' : 'receipt', counterAccount, reversalOf: id, reason: 'عكس سند #' + id.slice(0, 6).toUpperCase(), date: todayStr(), by: who(), createdAt: serverTimestamp() }); renderVouchers(); }
+      catch { e.target.disabled = false; alert('مش قادر أعكس السند'); }
+    };
+    pendingBox('مسودات السندات', drafts, d => `${d.type === 'receipt' ? 'قبض' : 'صرف'} · ${d.party} · ${fmt(d.amount)} ج.م`, 'voucherDrafts', 'vouchers', renderVouchers);
     viewEl.querySelectorAll('[data-new]').forEach(b => b.onclick = () => finForm('إنشاء سند يدوي', grid(`<label>نوع السند *${pick('type', [['receipt', 'سند قبض'], ['payment', 'سند صرف']], b.dataset.new)}</label><label>حساب الخزنة *${pick('accountId', accounts.map(a => [a.id, a.name]))}</label><label>الحساب المقابل ${pick('counterAccount', [['', 'حسب إعدادات الحسابات'], ...ACCOUNTS.filter(a => a.code !== '1000').map(a => [a.code, a.code + ' — ' + a.name])])}</label>`
         + inp('amount', 'المبلغ *', 'type="number" min="0" step="0.01"') + inp('date', 'تاريخ الحركة *', `type="date" value="${todayStr()}"`) + inp('party', 'الوصف *', 'placeholder="مثال: تحصيل دفعة نقدية"') + inp('reason', 'ملاحظات إضافية')), 'vouchers',
-      f => ({ ...validateVoucher({ type: f.type, amount: money(f.amount), party: f.party, reason: f.reason }), date: f.date || todayStr(), accountId: f.accountId, counterAccount: f.counterAccount }), renderVouchers));
+      f => ({ ...validateVoucher({ type: f.type, amount: money(f.amount), party: f.party, reason: f.reason }), date: f.date || todayStr(), accountId: f.accountId, counterAccount: f.counterAccount }), renderVouchers, 'voucherDrafts'));
   }
 
   async function renderExpenses() {
     viewEl.innerHTML = '<p class="muted">جاري التحميل...</p>';
-    const [expenses, accounts] = await Promise.all([readAll('expenses'), cashAccounts()]);
+    const [expenses, accounts, pending] = await Promise.all([readAll('expenses'), cashAccounts(), readAll('pendingExpenses')]);
     viewEl.innerHTML = buyHead('المصروفات', 'كل الأموال الخارجة من النشاط في مكان واحد.', '<button class="btn-primary" type="button" id="ex-new">+ مصروف جديد</button>', FIN)
       + `<div class="lg-stats"><div class="lg-stat"><div>إجمالي المصروفات</div><b>${fmt(expenses.reduce((t, e) => t + e.amount, 0))} ج.م</b><small class="muted">${expenses.length} حركة</small></div></div>`;
     finList('التصنيف', EXP_CATS.map(c => [c, c]), ['التاريخ', 'المصروف', 'التصنيف', 'القيمة'], expenses, e => [e.name, e.note].join(' '), e => e.category,
       e => `<tr><td>${e.date}</td><td>${e.name || '—'}<br><small class="muted">${e.note || ''}</small></td><td><span class="tag">${e.category}</span></td><td><b>${fmt(e.amount)}</b></td></tr>`);
-    document.getElementById('ex-new').onclick = () => finForm('إضافة مصروف جديد', grid(inp('name', 'اسم المصروف *', 'placeholder="مثال: إيجار المحل"') + `<label>التصنيف *${pick('category', EXP_CATS.map(c => [c, c]), 'أخرى')}</label>` + inp('amount', 'القيمة (ج.م) *', 'type="number" min="0" step="0.01"') + inp('date', 'تاريخ المصروف *', `type="date" value="${todayStr()}"`) + `<label>يُدفع من الخزنة *${pick('accountId', accounts.map(a => [a.id, a.name]))}</label>` + inp('note', 'ملاحظات (اختياري)')), 'expenses',
-      f => { if (f.name.length < 2) throw new Error('اكتب اسم المصروف'); return { ...validateExpense({ amount: money(f.amount), category: f.category, note: f.note }), name: f.name, date: f.date || todayStr(), accountId: f.accountId }; }, renderExpenses);
+    if (pending.length) viewEl.insertAdjacentHTML('beforeend', box('مصروفات لسه ما اتدفعتش', pending.map(p => `<div class="pf-row"><span>${p.name} · ${fmt(p.amount)} ج.م</span><button type="button" class="btn-small" data-pay="${p.id}">سداد</button></div>`).join('')));
+    viewEl.querySelectorAll('[data-pay]').forEach(b => b.onclick = () => payExpense(b.dataset.pay, pending, accounts));
+    document.getElementById('ex-new').onclick = () => finForm('إضافة مصروف جديد', grid(inp('name', 'اسم المصروف *', 'placeholder="مثال: إيجار المحل"') + `<label>التصنيف *${pick('category', EXP_CATS.map(c => [c, c]), 'أخرى')}</label>` + inp('amount', 'القيمة (ج.م) *', 'type="number" min="0" step="0.01"') + inp('date', 'تاريخ المصروف *', `type="date" value="${todayStr()}"`) + `<label>يُدفع من الخزنة *${pick('accountId', [...accounts.map(a => [a.id, a.name]), ['later', 'لا يُدفع الآن']])}</label>` + inp('note', 'ملاحظات (اختياري)')), 'expenses',
+      f => { if (f.name.length < 2) throw new Error('اكتب اسم المصروف'); return { ...validateExpense({ amount: money(f.amount), category: f.category, note: f.note }), name: f.name, date: f.date || todayStr(), accountId: f.accountId === 'later' ? 'main' : f.accountId, later: f.accountId === 'later' }; }, renderExpenses);
   }
 
 
@@ -2377,7 +2436,7 @@
       ]);
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-      a.download = `sky-report-${last.from}-${last.to}.csv`;
+      a.download = `dafq-report-${last.from}-${last.to}.csv`;
       a.click();
     };
     run();
@@ -2437,7 +2496,7 @@
         <thead><tr><th>العميل</th><th>الموبايل</th><th>المستحق</th><th>التاريخ</th><th></th></tr></thead>
         <tbody>${due.length ? due.map(({ i, c, st }) => {
           const phone = clients.get(c.clientId)?.phone || '';
-          const msg = renderTemplate(template, { 'الاسم': c.customerName || '', 'المبلغ': fmt(st.totalDue) + ' ج.م', 'التاريخ': i.dueDate, 'الشركة': cfg.companyName || 'SKY' });
+          const msg = renderTemplate(template, { 'الاسم': c.customerName || '', 'المبلغ': fmt(st.totalDue) + ' ج.م', 'التاريخ': i.dueDate, 'الشركة': cfg.companyName || 'دفق' });
           let link = '';
           try { link = whatsAppLink(phone, msg); } catch (e) { link = ''; }
           return `<tr><td>${c.customerName || '—'}</td><td>${phone || 'مفيش رقم'}</td><td>${fmt(st.totalDue)}</td><td>${i.dueDate}</td>
@@ -2606,7 +2665,7 @@
       </div>`;
     const send = document.getElementById('sp-send');
     const update = () => {
-      const s = encodeURIComponent('SKY — ' + (document.getElementById('sp-subject').value || 'دعم فني'));
+      const s = encodeURIComponent('دفق — ' + (document.getElementById('sp-subject').value || 'دعم فني'));
       const b = encodeURIComponent(document.getElementById('sp-body').value || '');
       send.href = `mailto:?subject=${s}&body=${b}`;
     };
@@ -2616,7 +2675,7 @@
 
   async function renderDownload() {
     viewEl.innerHTML = `
-      <div class="page-head"><div><small class="muted">النظام والتطبيق</small><h2>تحميل التطبيق</h2><p>ضيف SKY على شاشة موبايلك وافتحه زي التطبيق بالظبط.</p></div></div>
+      <div class="page-head"><div><small class="muted">النظام والتطبيق</small><h2>تحميل التطبيق</h2><p>ضيف دفق على شاشة موبايلك وافتحه زي التطبيق بالظبط.</p></div></div>
       <div class="pf-grid">
         <div class="dpanel">
           <div class="dpanel-h"><h4>على الآيفون (Safari)</h4></div>
@@ -2630,7 +2689,7 @@
   }
 
   // ===== الملف الشخصي =====
-  function initials(name) { return (name || 'SKY').trim().split(/\s+/).slice(0, 2).map(x => x[0]).join('').toUpperCase(); }
+  function initials(name) { return (name || 'دفق').trim().split(/\s+/).slice(0, 2).map(x => x[0]).join('').toUpperCase(); }
   const CAM_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z"/><circle cx="12" cy="13" r="4"/></svg>';
 
   async function renderProfile() {
@@ -3119,7 +3178,7 @@
       ]);
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-      a.download = `sky-clients-${todayStr()}.csv`;
+      a.download = `dafq-clients-${todayStr()}.csv`;
       a.click();
     };
     document.getElementById('cl-q').oninput = (e) => { query = e.target.value; draw(); };
@@ -3314,7 +3373,7 @@
       ]);
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-      a.download = `sky-installments-${today}.csv`;
+      a.download = `dafq-installments-${today}.csv`;
       a.click();
     };
     draw();
@@ -3381,5 +3440,6 @@
     render(valid ? start : 'dashboard');
   });
 </script>
+<script type="module" src="dafq-ui.js"></script>
 </body>
 </html>

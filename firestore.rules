@@ -102,6 +102,12 @@ service cloud.firestore {
       allow read: if isActiveUser();
       allow create: if isAdmin();
     }
+    match /voucherDrafts/{id} {
+      allow read, create, delete: if isActiveUser();
+    }
+    match /pendingExpenses/{id} {
+      allow read, create, delete: if isActiveUser();
+    }
     match /cashTransfers/{id} {
       allow read, create: if isActiveUser();
     }
